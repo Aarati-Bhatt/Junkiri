@@ -29,12 +29,15 @@
     "seed:demo": "npm run seed:demo -w @junkiri/api",
     "dev:web": "npm run dev -w @junkiri/web",
     "test:volunteer": "node scripts/volunteer-flow.mjs",
-    "test:palika": "node scripts/palika-flow.mjs"
+    "test:palika": "node scripts/palika-flow.mjs",
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "test:public": "node scripts/public-flow.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.9",
     "puppeteer-core": "26.3.0",
     "tsx": "4.23.16",

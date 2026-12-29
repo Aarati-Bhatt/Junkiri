@@ -26,8 +26,9 @@ export default defineConfig({
       },
     }),
   ],
-  server: { proxy: { "/api": "http://127.0.0.1:8787" } },
-  preview: { proxy: { "/api": "http://127.0.0.1:8787" } },
+  // Phone testing through a cloudflared quick tunnel (HTTPS) needs its host allowed.
+  server: { proxy: { "/api": "http://127.0.0.1:8787" }, allowedHosts: [".trycloudflare.com"] },
+  preview: { proxy: { "/api": "http://127.0.0.1:8787" }, allowedHosts: [".trycloudflare.com"] },
   build: {
     rollupOptions: {
       input: {
