@@ -27,6 +27,8 @@ export interface Payloads {
   "token.redeemed": { code: string; familyId: string };
   // The office followed up a token used twice (identified by the later use).
   "token.followed_up": { code: string; laterEventId: string };
+  // A paper slip was printed for this token: who printed names, and when.
+  "token.printed": { code: string };
   // From the public "Not on the list?" form. Office only: holds a name.
   "missed.reported": { reportId: string; ward: number; head: string; phone: string | null; tole: string; note: string };
   "missed.resolved": { reportId: string; outcome: "registered" | "not_found" | "already_listed"; familyId: string | null };

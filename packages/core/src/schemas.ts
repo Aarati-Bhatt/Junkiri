@@ -35,6 +35,7 @@ const payloads = {
   "token.issued": z.object({ code: z.string().regex(/^[2-9A-HJKMNP-Z]{3}-[2-9A-HJKMNP-Z]{3}$/), familyId: id, roundId: id, items, place: z.string().max(120), window: z.string().max(120), channel: z.enum(["sms", "paper"]) }),
   "token.redeemed": z.object({ code: z.string().max(10), familyId: id }),
   "token.followed_up": z.object({ code: z.string().max(10), laterEventId: id }),
+  "token.printed": z.object({ code: z.string().max(10) }),
   "missed.reported": z.object({ reportId: id, ward, head: z.string().trim().min(1).max(120), phone: z.string().trim().max(24).nullable(), tole: z.string().trim().max(80), note: z.string().trim().max(500) }),
   "missed.resolved": z.object({ reportId: id, outcome: z.enum(["registered", "not_found", "already_listed"]), familyId: id.nullable() }),
 } satisfies Record<EventType, z.ZodType>;
@@ -69,6 +70,7 @@ const ACTION_FOR: Record<EventType, Action | null> = {
   "token.issued": "issue_tokens",
   "token.redeemed": "redeem_token",
   "token.followed_up": "follow_up_conflict",
+  "token.printed": "issue_tokens",
   "missed.reported": null, // only the public form, through the server
   "missed.resolved": "answer_missed",
 };

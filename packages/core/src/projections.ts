@@ -187,6 +187,11 @@ export function project(events: readonly JunkiriEvent[]): State {
       case "token.followed_up":
         followedUp.add(e.payload.laterEventId);
         break;
+      case "token.printed": {
+        const t = tokens.get(e.payload.code);
+        if (t) families.get(t.familyId)?.history.push(e.id);
+        break;
+      }
       case "token.redeemed": {
         const t = tokens.get(e.payload.code);
         if (!t) break;
