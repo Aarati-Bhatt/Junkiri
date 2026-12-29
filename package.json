@@ -1,0 +1,42 @@
+{
+  "name": "junkiri",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/i18n",
+    "packages/ui",
+    "packages/sync",
+    "apps/volunteer",
+    "apps/office",
+    "apps/public",
+    "apps/web",
+    "services/api"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @junkiri/web",
+    "build": "npm run build -w @junkiri/web",
+    "preview": "npm run preview -w @junkiri/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:demo": "node scripts/demo-flow.mjs",
+    "shoot": "node scripts/shoot.mjs",
+    "dev:api": "npm run dev -w @junkiri/api"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "fake-indexeddb": "6.2.9",
+    "puppeteer-core": "26.3.0",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
