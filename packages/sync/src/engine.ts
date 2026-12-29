@@ -24,9 +24,28 @@ class AccountDB extends Dexie {
   rejected!: Table<Rejected, string>;
   meta!: Table<Meta, string>;
   constructor(name: string) {
-    super(name);
+    // No auto-open: after sign-out, a late query must fail rather than quietly
+    // recreate the deleted database.
+    super(name, { autoOpen: false });
     this.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
   }
+}
+
+const dbName = (account: string) => `junkiri.${account}`;
+const SIGNED_OUT = "signed-out";
+
+/**
+ * Removes everything this account stored on the device, without unlocking it,
+ * and tells every open tab of the account to stop. Used when the server says
+ * the phone was revoked, and for "use a new code".
+ */
+export async function wipeAccount(account: string): Promise<void> {
+  if (typeof BroadcastChannel !== "undefined") {
+    const ch = new BroadcastChannel(dbName(account));
+    ch.postMessage(SIGNED_OUT);
+    ch.close();
+  }
+  await Dexie.delete(dbName(account));
 }
 
 export interface SyncStatus {
@@ -68,10 +87,14 @@ export class SyncEngine {
     private api: Api,
     private opts: { intervalMs?: number; onSignedOut?: () => void } = {},
   ) {
-    this.db = new AccountDB(`junkiri.${account}`);
+    this.db = new AccountDB(dbName(account));
+    void this.db.open();
     if (typeof BroadcastChannel !== "undefined") {
-      this.channel = new BroadcastChannel(`junkiri.${account}`);
-      this.channel.onmessage = () => void this.refresh();
+      this.channel = new BroadcastChannel(dbName(account));
+      this.channel.onmessage = (m: MessageEvent) => {
+        if (m.data === SIGNED_OUT) this.endedElsewhere();
+        else void this.refresh();
+      };
     }
   }
 
@@ -230,10 +253,24 @@ export class SyncEngine {
     }
   }
 
-  // Sign-out on a shared computer: nothing of this account stays behind.
-  async destroy(): Promise<void> {
+  // Another tab signed out or wiped this account: stop at once, touch nothing.
+  private endedElsewhere(): void {
+    if (this.status.signedOut) return;
     this.stop();
     this.channel?.close();
+    this.channel = null;
+    this.db.close();
+    this.status.signedOut = true;
+    this.emit(false);
+    this.opts.onSignedOut?.();
+  }
+
+  // Sign-out on a shared computer: nothing of this account stays behind, in any tab.
+  async destroy(): Promise<void> {
+    this.stop();
+    this.channel?.postMessage(SIGNED_OUT);
+    this.channel?.close();
+    this.channel = null;
     this.db.close();
     await Dexie.delete(this.db.name);
   }
