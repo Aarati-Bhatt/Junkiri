@@ -4,8 +4,8 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status (29 Dec 2026):** working in-browser demo. It has the volunteer phone, the office console, the public site and a `/demo/` presenter page, and the end-to-end demo check passes. There is no real server, SMS, login or encryption yet.
-> **All data in this repository is fictional.** Until logins and encryption exist, nobody should enter a real person's details.
+> **Status (29 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles) and an API with a Postgres event log and role-scoped sync. The public page is rebuilt next. Not yet: sending SMS (preview only) and encrypting the family data stored on phones.
+> **All data in this repository is fictional.** Until the data on phones is encrypted, nobody should enter a real person's details.
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
 
@@ -20,9 +20,9 @@ Junkiri is not one app. Each group of people gets its own surface, built for the
 | Who | Surface | Device | What they do |
 |---|---|---|---|
 | Ward and Red Cross volunteers | [`apps/volunteer`](apps/volunteer) | Cheap Android phone, often with no signal | Register families and hand over relief, offline |
-| Ward office (ward chair, ward secretary) | [`apps/office`](apps/office), ward view | Laptop or phone | Confirm who in the ward was affected, approve removals, answer "I was missed" reports |
-| Palika office (relief focal person, CAO) | [`apps/office`](apps/office), palika view | Laptop | Settle duplicates, track stock, plan rounds, issue tokens, enrol devices |
-| Red Cross and partner coordinators | [`apps/office`](apps/office), partner view | Laptop | Manage their own volunteers, record the stock they bring, see totals |
+| Ward office (ward chair, ward secretary) | [`apps/palika`](apps/palika), ward view | Laptop or phone | Confirm who in the ward was affected, approve removals, answer "I was missed" reports |
+| Palika office (relief focal person, CAO) | [`apps/palika`](apps/palika), palika view | Laptop | Settle duplicates, track stock, plan rounds, issue tokens, enrol devices |
+| Red Cross and partner coordinators | [`apps/palika`](apps/palika), partner view | Laptop | Manage their own volunteers, record the stock they bring, see totals |
 | Affected families | SMS and paper token, through [`services/api`](services/api) | Any phone, or none | Receive a token, check its status, report being missed |
 | District and province authorities | [`apps/authority`](apps/authority) | Laptop | Totals across palikas with no names, and exports for BIPAD |
 | The public | [`apps/public`](apps/public) | Any browser | Totals by ward, stock in and out, and the rules for who goes first, with no names |
@@ -100,26 +100,30 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 | Text | A small typed i18n in `packages/i18n` | English and Nepali, with fonts switching per language. No extra dependency |
 | Styling | CSS Modules and CSS variables generated from the Figma tokens | Bespoke design, no utility-kit look |
 | Motion | CSS transitions and IntersectionObserver, public site only | Fireflies light up one by one, sections reveal on scroll. Turned off for reduced motion. No extra library |
-| Server | Node 24, Fastify | Small and fast |
-| Database | SQLite (laptop or ward hotspot), Postgres (hosted) | Same event log, two deployment modes |
-| Tests | Vitest, Playwright (including offline mode), fake-indexeddb | Proves the "works with no signal" claim |
+| Server | Node 24, Hono 5 | Small, and the same code runs locally and on Vercel |
+| Database | Postgres 18 on Neon (cloud), PGlite (local dev and tests) | One SQL schema everywhere, no Docker |
+| Tests | Vitest, fake-indexeddb, and puppeteer-core end-to-end checks in real Chrome (Playwright later) | Proves the "works with no signal" claim |
 | SMS | Provider adapter: Android SMS gateway for demos, Sparrow SMS or Aakash SMS later | Low cost first |
 
 ## Getting started
 
 ```bash
-npm install            # install every workspace
-npm run dev            # start the web host, then open:
-                       #   /            public site
-                       #   /volunteer/  volunteer phone (add ?device=sarita)
-                       #   /office/     office console
-npm test               # unit tests (Vitest)
+npm install                 # install every workspace
+npm run seed:demo           # optional: the fictional "Namuna Palika (demo)"; prints sign-ins and volunteer codes
+npm run dev                 # API on :8787 and the apps on :5173, then open:
+                            #   /            public information
+                            #   /volunteer/  Junkiri Volunteer (enrol with a code)
+                            #   /palika/     Junkiri Palika (sign in, or set up a new palika)
+npm test                    # unit and API tests (Vitest, real Postgres in PGlite)
 npm run typecheck
-npm run build          # static build in apps/web/dist
-npm run test:volunteer -- <demo password>   # drives Chrome through the volunteer app (needs npm run dev and the demo seed)
+npm run build               # static build in apps/web/dist
+npm run test:volunteer -- <demo password>   # Chrome end to end: enrol, offline, sync, PIN
+npm run test:palika -- <demo password>      # Chrome end to end: people, decisions, rounds, revoked phone, roles
 ```
 
-The hackathon demo runs entirely in the browser: no server, and fictional data only.
+Locally the API uses PGlite in `services/api/.data/` (stop `npm run dev` before re-running the seed). Set `DATABASE_URL` in `services/api/.env.local` to use Neon instead; never commit that file.
+
+**On a real phone:** the offline app and the PIN need HTTPS. Run `npm run dev -- --host` and open the laptop's address through an HTTPS tunnel (for example `cloudflared tunnel --url http://localhost:5173`), or use the Vercel deploy.
 
 Requirements: Node 24 or newer and npm 11 or newer.
 

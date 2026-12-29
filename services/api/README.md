@@ -11,8 +11,8 @@ The one server behind every Junkiri surface. It accepts events from phones and t
 | `POST /enrol` | New device, with a one-time QR code | Turns a phone into a known device |
 | `POST /session` | Office users; devices after a PIN | Short-lived, role-scoped session |
 | `POST /sync` | Volunteer and office clients | Upload outbox events, download new events in scope ([protocol](../../docs/architecture.md#3-sync)) |
-| `GET /office/*` | Ward, palika, admin and partner roles | Scoped projections: families, decisions, stock, next round, history |
-| `POST /office/*` | Same | Decisions as events: resolve a duplicate, remove, restore, plan a round, issue tokens |
+| `GET /palika/*` | Ward, palika, admin and partner roles | Scoped projections: families, decisions, stock, next round, history |
+| `POST /palika/*` | Same | Decisions as events: resolve a duplicate, remove, restore, plan a round, issue tokens |
 | `GET /public/totals` | Anyone | Ward totals, stock in and out, points rules. Aggregates only |
 | `POST /public/missed` | Anyone (a family) | "I was missed" report, which goes to the ward queue |
 | `GET /authority/*` | Authority viewers | Aggregates across palikas, plus exports |

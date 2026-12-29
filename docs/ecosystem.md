@@ -9,10 +9,10 @@ Junkiri serves several groups of people and authorities. Each group gets its own
 | Actor | Who in real life | Account | Surface | Scope |
 |---|---|---|---|---|
 | **Volunteer** | Ward volunteers, Red Cross volunteers, other partner volunteers | Enrolled phone and PIN | `apps/volunteer` | The wards they are assigned to |
-| **Ward officer** | Ward chair, ward secretary, ward staff | Login | `apps/office`, ward view | One ward |
-| **Palika officer** | Relief or disaster focal person, palika staff | Login | `apps/office`, palika view | One palika |
-| **Palika admin** | Chief Administrative Officer (CAO) or their delegate, palika IT officer | Login | `apps/office`, admin settings | One palika, including users and rules |
-| **Partner coordinator** | Red Cross district chapter, NGO coordinators | Login | `apps/office`, partner view | Their own organisation, within a palika |
+| **Ward officer** | Ward chair, ward secretary, ward staff | Login | `apps/palika`, ward view | One ward |
+| **Palika officer** | Relief or disaster focal person, palika staff | Login | `apps/palika`, palika view | One palika |
+| **Palika admin** | Chief Administrative Officer (CAO) or their delegate, palika IT officer | Login | `apps/palika`, admin settings | One palika, including users and rules |
+| **Partner coordinator** | Red Cross district chapter, NGO coordinators | Login | `apps/palika`, partner view | Their own organisation, within a palika |
 | **Family** | The affected household | None | SMS, paper token, public form | Their own token only |
 | **Authority viewer** | District Administration Office, province disaster unit, NDRRMA / BIPAD | Login | `apps/authority` | District or province, **aggregates only** |
 | **Public** | Anyone: journalists, donors, neighbours | None | `apps/public` | **Aggregates only** |
@@ -104,7 +104,7 @@ Families have no app. Junkiri reaches them on whatever they have.
 
 | Phase | Surfaces |
 |---|---|
-| **1. Hackathon demo** | `apps/volunteer`, `apps/office` (ward and palika views), `apps/public`, `services/api`, plus SMS shown as a preview |
+| **1. Hackathon demo** | `apps/volunteer`, `apps/palika` (ward and palika views), `apps/public`, `services/api`, plus SMS shown as a preview |
 | **2. Pilot with one palika** | Logins and device encryption, real SMS out and in, partner view, ward-office hotspot mode |
 | **3. Grow** | `apps/authority`, BIPAD export, voice messages in Tharu and Doteli, neighbouring palikas |
 
