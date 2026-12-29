@@ -1,0 +1,86 @@
+/* Rules: only fireflies are round. Only "received" glows (and a Link ring on hover). */
+
+.fly { display: inline-block; flex: none; border-radius: 50%; vertical-align: middle; transition: background-color 0.6s, box-shadow 0.6s, border-color 0.6s; }
+.s { width: 10px; height: 10px; }
+.m { width: 16px; height: 16px; }
+.l { width: 24px; height: 24px; }
+.received { background: var(--color-status-received); box-shadow: var(--glow); }
+.l.received { box-shadow: var(--glow-large); }
+.token { background: var(--color-status-token); }
+.nothing { border: 2px solid var(--color-status-nothing); }
+.s.nothing { border-width: 1.5px; }
+.unlit { border: 1.5px solid var(--color-text-secondary); }
+.removed {
+  border: 1.5px solid var(--color-text-muted);
+  background: linear-gradient(135deg, transparent 44%, var(--color-text-muted) 44% 56%, transparent 56%);
+}
+.pulse { animation: pulse 3.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+/* Link: the only action style on the public site. */
+.link {
+  display: inline-flex; align-items: center; gap: var(--space-12);
+  padding: var(--space-8) 0; border: 0; background: none; cursor: pointer;
+  color: var(--color-text-primary); text-decoration: none; text-align: left;
+}
+.linkDot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--color-text-secondary); flex: none; transition: all 0.25s var(--ease-reveal); }
+.linkLarge .linkDot { width: 16px; height: 16px; }
+.linkText { border-bottom: 1px solid color-mix(in srgb, var(--color-text-primary) 35%, transparent); padding-bottom: 4px; transition: border-color 0.25s; }
+.linkLarge .linkText { font-family: var(--font-display); font-size: 24px; line-height: 1.2; }
+.linkSmall .linkText { font-weight: 600; font-size: 16px; }
+.link:hover .linkDot, .link:focus-visible .linkDot {
+  background: var(--color-status-received); border-color: transparent; box-shadow: var(--glow);
+}
+.link:hover .linkText, .link:focus-visible .linkText { border-color: var(--color-text-primary); }
+.link:disabled { cursor: default; opacity: 0.5; }
+
+/* Family: a firefly with a bilingual specimen label on hover, focus or tap. */
+.family { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; }
+.note {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 5; width: 220px;
+  transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+  padding: 10px 12px; text-align: left;
+  background: color-mix(in srgb, var(--color-bg-canvas) 94%, transparent);
+  border: 1px solid var(--color-border-default);
+  transition: opacity 0.2s, transform 0.2s var(--ease-reveal);
+}
+.family:hover .note, .family:focus-visible .note, .family[aria-expanded="true"] .note { opacity: 1; transform: translate(-50%, 0); }
+.noteWard { display: flex; gap: 8px; align-items: baseline; font-family: var(--font-body-alt); font-weight: 500; font-size: 15px; }
+.noteEn { display: block; font-size: 13px; line-height: 1.4; margin-top: 4px; font-family: "Anek Latin", sans-serif; }
+.noteNe { display: block; font-size: 13px; line-height: 1.5; color: var(--color-text-muted); font-family: "Anek Devanagari", sans-serif; }
+.noteNothing { color: var(--color-status-nothing); }
+
+.wordmark { display: inline-flex; align-items: center; gap: var(--space-12); color: var(--color-text-primary); text-decoration: none; }
+.wordmarkNe { font-family: "Rozha One", serif; font-size: 28px; line-height: 1.2; }
+.wordmarkEn { font-size: 13px; color: var(--color-text-muted); }
+
+/* App controls: square, large touch targets, no motion. */
+.action {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-12);
+  min-height: 52px; padding: 14px 18px; border: 1px solid transparent; cursor: pointer;
+  font-weight: 600; font-size: 16px; text-align: left;
+}
+.primary { background: var(--color-bg-inverse); color: var(--color-text-inverse); }
+.secondary { background: transparent; color: var(--color-text-primary); border-color: var(--color-border-strong); }
+.quiet { background: transparent; color: var(--color-text-primary); padding-left: 0; padding-right: 0; text-decoration: underline; text-underline-offset: 4px; }
+.block { width: 100%; }
+.action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.field { display: grid; gap: 4px; }
+.fieldLabel { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
+.input {
+  width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-border-strong);
+  background: transparent; font-size: 17px; border-radius: 0;
+}
+.input:focus-visible { outline: none; border-bottom: 2px solid var(--color-text-primary); }
+.fieldHint { font-size: 13px; color: var(--color-text-muted); }
+.fieldError { font-size: 13px; color: var(--color-status-nothing); }
+
+.choice { display: flex; align-items: center; gap: var(--space-12); min-height: 48px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); cursor: pointer; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.box { width: 22px; height: 22px; flex: none; border: 1.5px solid var(--color-border-strong); display: grid; place-items: center; }
+.box::after { content: ""; width: 12px; height: 12px; background: var(--color-text-primary); transform: scale(0); transition: transform 0.12s; }
+.choice input:checked + .box::after { transform: scale(1); }
+.choice input:focus-visible + .box { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+.choiceLabel { flex: 1; }
+.choiceAside { font-family: var(--font-mono); color: var(--color-text-secondary); }
