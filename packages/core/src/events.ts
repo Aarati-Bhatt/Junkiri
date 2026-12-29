@@ -10,6 +10,8 @@ export interface Payloads {
   "family.updated": { familyId: string; changes: Partial<FamilyDetails> };
   "family.confirmed": { familyId: string };
   "duplicate.resolved": { a: string; b: string; outcome: "same" | "different"; keep: string | null };
+  // Undoes a duplicate decision: both records are back and the pair returns to the queue.
+  "duplicate.reopened": { a: string; b: string };
   "family.removed": { familyId: string; category: RemovalCategory; reason: string };
   "family.restored": { familyId: string };
   "stock.received": { items: Partial<ItemCounts>; source: string };
