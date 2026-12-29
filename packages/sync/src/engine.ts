@@ -1,0 +1,240 @@
+import Dexie, { type Table } from "dexie";
+import type { JunkiriEvent } from "@junkiri/core";
+import { ApiError, OfflineError, type Api } from "./http";
+
+// The real sync engine. Local first: every action is written to this device's
+// log and outbox at once. Sync runs in the background: it sends the outbox,
+// then pulls what changed, as often as needed until both are up to date.
+
+interface Meta {
+  key: string;
+  value: number | string;
+}
+
+export interface Rejected {
+  id: string;
+  reason: string;
+  event: JunkiriEvent;
+  at: string;
+}
+
+class AccountDB extends Dexie {
+  events!: Table<JunkiriEvent, string>;
+  outbox!: Table<JunkiriEvent, string>;
+  rejected!: Table<Rejected, string>;
+  meta!: Table<Meta, string>;
+  constructor(name: string) {
+    super(name);
+    this.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
+  }
+}
+
+export interface SyncStatus {
+  online: boolean;
+  syncing: boolean;
+  lastSyncAt: string | null;
+  outbox: number;
+  rejected: number;
+  error: string | null;
+  signedOut: boolean;
+}
+
+interface SyncResponse {
+  accepted: { id: string; seq: number }[];
+  rejected: { id: string; reason: string }[];
+  events: JunkiriEvent[];
+  cursor: number;
+  more: boolean;
+}
+
+const PUSH_BATCH = 200;
+const hasWindow = typeof window !== "undefined";
+const browserOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false);
+
+export class SyncEngine {
+  readonly db: AccountDB;
+  status: SyncStatus = { online: browserOnline(), syncing: false, lastSyncAt: null, outbox: 0, rejected: 0, error: null, signedOut: false };
+  private listeners = new Set<() => void>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running: Promise<void> | null = null;
+  private again = false;
+  private backoff = 0;
+  private channel: BroadcastChannel | null = null;
+  private started = false;
+
+  constructor(
+    readonly account: string,
+    private token: string,
+    private api: Api,
+    private opts: { intervalMs?: number; onSignedOut?: () => void } = {},
+  ) {
+    this.db = new AccountDB(`junkiri.${account}`);
+    if (typeof BroadcastChannel !== "undefined") {
+      this.channel = new BroadcastChannel(`junkiri.${account}`);
+      this.channel.onmessage = () => void this.refresh();
+    }
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(local = true) {
+    this.status = { ...this.status };
+    for (const fn of this.listeners) fn();
+    if (local) this.channel?.postMessage("changed");
+  }
+
+  async refresh(): Promise<void> {
+    const lastSync = await this.db.meta.get("lastSyncAt");
+    this.status.outbox = await this.db.outbox.count();
+    this.status.rejected = await this.db.rejected.count();
+    this.status.lastSyncAt = lastSync ? String(lastSync.value) : null;
+    this.emit(false);
+  }
+
+  events(): Promise<JunkiriEvent[]> {
+    return this.db.events.toArray();
+  }
+
+  rejectedEvents(): Promise<Rejected[]> {
+    return this.db.rejected.toArray();
+  }
+
+  async dismissRejected(id: string): Promise<void> {
+    await this.db.rejected.delete(id);
+    await this.refresh();
+  }
+
+  // Never waits on the network.
+  async append(events: readonly JunkiriEvent[]): Promise<void> {
+    await this.db.transaction("rw", this.db.events, this.db.outbox, async () => {
+      await this.db.events.bulkPut([...events]);
+      await this.db.outbox.bulkPut([...events]);
+    });
+    await this.refresh();
+    this.emit();
+    this.syncSoon();
+  }
+
+  syncSoon(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.sync(), 0);
+  }
+
+  // Runs one full sync. If called while a sync runs, one more follows it.
+  sync(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = this.runSync().finally(() => {
+      this.running = null;
+      if (this.again) {
+        this.again = false;
+        void this.sync();
+      } else this.schedule();
+    });
+    return this.running;
+  }
+
+  private async runSync(): Promise<void> {
+    if (this.status.signedOut) return;
+    if (!browserOnline()) {
+      this.status.online = false;
+      this.emit(false);
+      return;
+    }
+    this.status.syncing = true;
+    this.emit(false);
+    try {
+      for (let round = 0; round < 50; round++) {
+        const batch = await this.db.outbox.orderBy("id").limit(PUSH_BATCH).toArray();
+        const cursor = Number((await this.db.meta.get("cursor"))?.value ?? 0);
+        const res = await this.api.post<SyncResponse>("/sync", { cursor, events: batch }, this.token);
+        await this.db.transaction("rw", [this.db.events, this.db.outbox, this.db.rejected, this.db.meta], async () => {
+          for (const a of res.accepted) {
+            const e = await this.db.events.get(a.id);
+            if (e) await this.db.events.put({ ...e, seq: a.seq } as JunkiriEvent);
+            await this.db.outbox.delete(a.id);
+          }
+          for (const r of res.rejected) {
+            const e = (await this.db.outbox.get(r.id)) ?? (await this.db.events.get(r.id));
+            if (e) await this.db.rejected.put({ id: r.id, reason: r.reason, event: e, at: new Date().toISOString() });
+            await this.db.outbox.delete(r.id);
+            await this.db.events.delete(r.id); // it is not on the shared list
+          }
+          if (res.events.length) await this.db.events.bulkPut(res.events);
+          await this.db.meta.bulkPut([{ key: "cursor", value: res.cursor }, { key: "lastSyncAt", value: new Date().toISOString() }]);
+        });
+        if (!res.more && batch.length < PUSH_BATCH) break;
+      }
+      this.status.online = true;
+      this.status.error = null;
+      this.backoff = 0;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        this.status.signedOut = true;
+        this.opts.onSignedOut?.();
+      } else if (e instanceof OfflineError) {
+        this.status.online = false;
+      } else {
+        this.status.error = e instanceof Error ? e.message : String(e);
+      }
+      this.backoff = Math.min(this.backoff + 1, 4);
+    } finally {
+      this.status.syncing = false;
+      await this.refresh();
+      this.emit();
+    }
+  }
+
+  private schedule(): void {
+    if (!this.started || this.status.signedOut) return;
+    if (this.timer) clearTimeout(this.timer);
+    const base = this.opts.intervalMs ?? 8000;
+    this.timer = setTimeout(() => void this.sync(), base * 2 ** this.backoff);
+  }
+
+  private wake = () => {
+    if (hasWindow && document.visibilityState === "hidden") return;
+    this.syncSoon();
+  };
+
+  private wentOffline = () => {
+    this.status.online = false;
+    this.emit(false);
+  };
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    if (hasWindow) {
+      window.addEventListener("online", this.wake);
+      window.addEventListener("offline", this.wentOffline);
+      window.addEventListener("focus", this.wake);
+      document.addEventListener("visibilitychange", this.wake);
+    }
+    void this.refresh().then(() => this.sync());
+  }
+
+  stop(): void {
+    this.started = false;
+    if (this.timer) clearTimeout(this.timer);
+    if (hasWindow) {
+      window.removeEventListener("online", this.wake);
+      window.removeEventListener("offline", this.wentOffline);
+      window.removeEventListener("focus", this.wake);
+      document.removeEventListener("visibilitychange", this.wake);
+    }
+  }
+
+  // Sign-out on a shared computer: nothing of this account stays behind.
+  async destroy(): Promise<void> {
+    this.stop();
+    this.channel?.close();
+    this.db.close();
+    await Dexie.delete(this.db.name);
+  }
+}
