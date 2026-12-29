@@ -60,6 +60,7 @@ Dependency direction: `apps/*` → `packages/ui`, `packages/i18n`, `packages/syn
 ```bash
 npm install
 npm run seed:demo    # fictional demo palika in the local database (stop dev first)
+npm run demo:remove  # remove the demo palikas and demo accounts again (stop dev first)
 npm run dev          # API (:8787) and every app (:5173) together
 npm run typecheck    # TypeScript 7, whole repo
 npm test             # Vitest, all workspaces (API tests use a real Postgres in PGlite)

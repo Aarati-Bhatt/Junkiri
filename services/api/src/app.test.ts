@@ -280,9 +280,43 @@ describe("demo seed", () => {
     expect(after[0]!.n).toBe(before[0]!.n);
     const demo = await expectNothingPersonal(DEMO_PALIKA);
     expect(demo.totals.totals.received).toBe(14);
+    // The extra demo palikas: public counts only, each different, nothing personal.
+    const { EXTRA_DEMO_PALIKAS } = await import("./seed-demo");
+    const received = new Set([14]);
+    for (const x of EXTRA_DEMO_PALIKAS) {
+      const extra = await expectNothingPersonal(x.id);
+      expect(extra.totals.totals.families).toBeGreaterThan(0);
+      received.add(extra.totals.totals.received);
+    }
+    expect(received.size).toBe(3);
+    const users = await db.query<{ n: number }>("select count(*)::int as n from users where palika_id = any($1)", [EXTRA_DEMO_PALIKAS.map((x) => x.id)]);
+    expect(users[0]!.n).toBe(0);
     // A fresh server instance, so earlier tests' enrolments don't count toward its rate limit.
     const res = await createApp(db, {}).request("/api/enrol", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: again.codes["Sarita"] }) });
     expect(res.status).toBe(201);
     expect(((await res.json()) as { user: { wards: number[] } }).user.wards).toEqual([3, 4]);
+  });
+
+  it("removes every demo row and leaves real palikas alone", async () => {
+    const { seedDemo, removeDemo, DEMO_PALIKA_IDS } = await import("./seed-demo");
+    await seedDemo(db, "demo-password-1");
+    const count = async (sql: string, ids: readonly string[]) => (await db.query<{ n: number }>(sql, [ids]))[0]!.n;
+    const realEvents = await count("select count(*)::int as n from events where palika_id = any($1)", [palikaId]);
+    const realUsers = await count("select count(*)::int as n from users where palika_id = any($1)", [palikaId]);
+
+    expect(await removeDemo(db)).toEqual({ palikas: 3 });
+    expect(await count("select count(*)::int as n from palikas where id = any($1)", DEMO_PALIKA_IDS)).toBe(0);
+    expect(await count("select count(*)::int as n from events where palika_id = any($1)", DEMO_PALIKA_IDS)).toBe(0);
+    expect(await count("select count(*)::int as n from users where palika_id = any($1)", DEMO_PALIKA_IDS)).toBe(0);
+    expect(await count("select count(*)::int as n from enrolment_codes where user_id = any($1)", ["usr_demo_sarita", "usr_demo_dipak"])).toBe(0);
+    expect(await count("select count(*)::int as n from events where palika_id = any($1)", [palikaId])).toBe(realEvents);
+    expect(await count("select count(*)::int as n from users where palika_id = any($1)", [palikaId])).toBe(realUsers);
+    // Demo sign-ins stop working.
+    const r = await createApp(db, {}).request("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "admin@namuna-demo.example", password: "demo-password-1" }) });
+    expect(r.status).not.toBe(200);
+    // A second run has nothing to do, and seeding again still works.
+    expect(await removeDemo(db)).toEqual({ palikas: 0 });
+    await seedDemo(db, "demo-password-1");
+    expect(await count("select count(*)::int as n from palikas where id = any($1)", DEMO_PALIKA_IDS)).toBe(3);
   });
 });

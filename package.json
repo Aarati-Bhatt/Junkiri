@@ -27,6 +27,7 @@
     "shoot": "node scripts/shoot.mjs",
     "dev:api": "npm run dev -w @junkiri/api",
     "seed:demo": "npm run seed:demo -w @junkiri/api",
+    "demo:remove": "npm run demo:remove -w @junkiri/api",
     "dev:web": "npm run dev -w @junkiri/web",
     "test:volunteer": "node scripts/volunteer-flow.mjs",
     "test:palika": "node scripts/palika-flow.mjs",
