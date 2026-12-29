@@ -1,8 +1,10 @@
-import { useState } from "react";
-import type { ItemCounts, PublicWard } from "@junkiri/core";
-import { I18nProvider, useI18n, type MessageKey } from "@junkiri/i18n";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { pointsFromTable, type PointsKey, type PublicWard } from "@junkiri/core";
+import { formatNumber, I18nProvider, translate, useI18n, type Lang, type MessageKey } from "@junkiri/i18n";
 import { api, ApiError, OfflineError, usePublicPalika, usePublicPalikas, type PublicPalika } from "@junkiri/sync";
-import { Action, Field, Firefly, Wordmark } from "@junkiri/ui";
+import { Action, Choice, Field, Firefly, Icon, Mark, Wordmark } from "@junkiri/ui";
+import { reliefNews, type Snapshot } from "./news";
+import { PHOTOS, Photo } from "./photos";
 import s from "./public.module.css";
 
 // Public information: counts only, from GET /api/public/*. Nothing here can
@@ -11,6 +13,25 @@ import s from "./public.module.css";
 const DEMO_ID = "namuna-demo";
 const ITEMS = ["food", "tarp", "hygiene"] as const;
 const MAX_LIGHTS = 150;
+type Lit = "received" | "token" | "nothing";
+const LIT: readonly Lit[] = ["received", "token", "nothing"];
+
+const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// True once the element has scrolled into view: lights come on when people reach them.
+function useSeen<T extends Element>(): [RefObject<T | null>, boolean] {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    if (typeof IntersectionObserver !== "function" || calm()) { setSeen(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  return [ref, seen];
+}
 
 export function PublicApp() {
   return (
@@ -22,6 +43,18 @@ export function PublicApp() {
 
 function chosenFromUrl(): string | null {
   return new URLSearchParams(location.search).get("palika");
+}
+
+// A heading with its other-language twin beneath it: Nepali and English as equals.
+function Heading({ k, id }: { k: MessageKey; id?: string }) {
+  const { t, lang } = useI18n();
+  const other: Lang = lang === "ne" ? "en" : "ne";
+  return (
+    <div className={s.heading}>
+      <h2 className={s.h2} id={id}>{t(k)}</h2>
+      <span className={s.twin} lang={other} aria-hidden="true">{translate(other, k)}</span>
+    </div>
+  );
 }
 
 function Page() {
@@ -55,18 +88,22 @@ function Page() {
           <button type="button" className={s.textBtn} onClick={toggle}>{t("lang.switch")}</button>
         </span>
       </header>
-      <main className={s.main}>
-        {list && list.length === 0 && <p className={s.lead}>{t("pi.none")}</p>}
-        {error && !list && <p className={s.lead}>{t("pi.stale")}</p>}
-        {data && <Palika data={data} stale={stale} />}
+      <main>
+        {/* Keyed by palika, so switching palika is never mistaken for news. */}
+        {data ? <Palika key={data.palika.id} data={data} stale={stale} /> : (
+          <section className={s.hero}>
+            <Photo photo={PHOTOS.triyuga} className={s.heroPhoto} eager />
+            <div className={s.heroText}>
+              {!list && !error && (
+                <p className={s.loading}><Mark size={72} flutter /><span className={s.heroLabel}>{t("pi.loading")}</span></p>
+              )}
+              {list && list.length === 0 && <p className={s.heroLabel}>{t("pi.none")}</p>}
+              {error && !list && <p className={s.heroLabel}>{t("pi.stale")}</p>}
+            </div>
+          </section>
+        )}
       </main>
-      <footer className={s.foot}>
-        <p className={s.muted}>{t("pi.privacy")}</p>
-        <nav className={s.footLinks}>
-          <a href="/palika/">{t("pi.staff")}</a>
-          <a href="/volunteer/">{t("pi.volunteers")}</a>
-        </nav>
-      </footer>
+      <Footer />
     </div>
   );
 }
@@ -75,99 +112,468 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
   const { t, n, time, lang } = useI18n();
   const { totals, wards, stock, pointsTable } = data.totals;
   const name = lang === "ne" ? data.palika.nameNe : data.palika.nameEn;
+  // Which kind of light to pick out in the swarm: pinned by a tap or click, or previewed on hover and focus.
+  const [pinned, setPinned] = useState<Lit | null>(null);
+  const [hover, setHover] = useState<Lit | null>(null);
+  const shown = hover ?? pinned;
+  const [stockRef, stockSeen] = useSeen<HTMLTableElement>();
+  const news = useNews(wards, totals.received);
+  // One square per item, or per a few items when stock is large: the same scale for every line.
+  const unit = Math.max(1, Math.ceil(Math.max(...ITEMS.map((k) => stock.handedOver[k] + stock.remaining[k])) / TALLY_MAX));
   return (
     <>
-      <section className={s.hero} aria-live="polite">
-        <h1 className={s.visuallyHidden}>{name}</h1>
-        {totals.families === 0 ? <p className={s.lead}>{t("pi.empty")}</p> : (
+      {/* 1. The one number that matters, over a real flood, lit one family at a time. */}
+      <section className={s.hero} aria-labelledby="pi-name">
+        <Photo photo={PHOTOS.triyuga} className={s.heroPhoto} eager />
+        {totals.families > 0 && (
           <>
-            <p className={s.count}>
-              <span className={s.big}>{n(totals.received)}</span>
-              <span className={s.of}>{t("pi.of", { n: n(totals.families) })}</span>
-            </p>
-            <p className={s.heroLabel}>{t("pi.received")}</p>
-            <p className={s.lines}>
-              {totals.nothing > 0 && <span className={s.warn}>{t("pi.nothing", { n: n(totals.nothing) })}</span>}
-              {totals.token > 0 && <span>{t("pi.token", { n: n(totals.token) })}</span>}
-            </p>
+            <Swarm received={totals.received} token={totals.token} nothing={totals.nothing} focus={shown} />
+            <Lantern share={totals.received / totals.families} />
           </>
         )}
-        <p className={s.muted}>{stale ? t("pi.stale") : t("pi.updated", { time: time(data.updatedAt) })}</p>
+        <div className={s.heroText} aria-live="polite">
+          <h1 className={s.palika} id="pi-name">{name}</h1>
+          {totals.families === 0 ? <p className={s.heroLabel}>{t("pi.empty")}</p> : (
+            <>
+              <p className={s.count}>
+                <Count value={totals.received} className={s.big} />
+                <span className={s.of}>{t("pi.of", { n: n(totals.families) })}</span>
+              </p>
+              <p className={s.heroLabel}>{t("pi.received")}</p>
+              {news && (
+                <p className={s.news} key={news.wards.join(",") + news.by}>
+                  <Firefly status="received" size="s" pulse />
+                  <span>{t(news.by === 1 ? "pi.justNow.one" : "pi.justNow.many", { n: n(news.by), wards: news.wards.map((w) => t("ward.label", { n: n(w) })).join(", ") })}</span>
+                </p>
+              )}
+              <ul className={s.legend} aria-label={t("pi.legend.hint")}>
+                {LIT.map((k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      className={`${s.legendBtn} ${shown === k ? s.legendOn : ""}`}
+                      aria-pressed={pinned === k}
+                      onClick={() => setPinned(pinned === k ? null : k)}
+                      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(k)}
+                      onPointerLeave={() => setHover(null)}
+                      onFocus={() => setHover(k)}
+                      onBlur={() => setHover(null)}
+                    >
+                      <Firefly status={k} size="s" />
+                      <span>{t(`pi.legend.${k}`)}</span>
+                      <b className={`${s.num} ${k === "nothing" && totals.nothing > 0 ? s.warn : ""}`}>{n(totals[k])}</b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className={s.muted}>{t("pi.legend.hint")} {t("pi.lantern", { pct: `${n(Math.round((totals.received / totals.families) * 100))}%` })}</p>
+              {totals.nothing > 0 && <p className={s.first}>{t("pi.nothing", { n: n(totals.nothing) })}</p>}
+            </>
+          )}
+          <p className={s.muted}>{stale ? t("pi.stale") : t("pi.updated", { time: time(data.updatedAt) })}</p>
+        </div>
       </section>
 
+      {/* 2. Wards, over the Koshi seen from space. */}
       {totals.families > 0 && (
-        <section className={s.section}>
-          <h2 className={s.h2}>{t("pi.wards")}</h2>
-          <Wards wards={wards.filter((w) => w.families > 0)} />
+        <section className={`${s.band} ${s.wardsBand}`}>
+          <Photo photo={PHOTOS.kosi} className={s.mapPhoto} />
+          <div className={s.inner}>
+            <Heading k="pi.wards" />
+            <Wards wards={wards.filter((w) => w.families > 0)} />
+          </div>
         </section>
       )}
 
-      <section className={s.section}>
-        <h2 className={s.h2}>{t("pi.stock")}</h2>
-        <table className={s.table}>
-          <thead><tr><th /><th>{t("pi.stock.received")}</th><th>{t("pi.stock.handedOver")}</th><th>{t("pi.stock.remaining")}</th></tr></thead>
-          <tbody>
-            {ITEMS.map((k) => (
-              <tr key={k}>
-                <th scope="row">{t(`item.${k}`)}</th>
-                <Cell v={stock.received[k]} /><Cell v={stock.handedOver[k]} /><Cell v={stock.remaining[k]} warnEmpty />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* 3. Who goes first: the rule, set over moving water, then the points. */}
+      <section className={s.band}>
+        <div className={s.interlude}>
+          <Photo photo={PHOTOS.torrent} className={s.interludePhoto} />
+          <div className={s.interludeText}>
+            <Heading k="pi.first" />
+            <p className={s.rule}>{t("pi.firstRule")}</p>
+          </div>
+        </div>
+        <div className={s.inner}>
+          <PointsTry table={pointsTable} />
+        </div>
       </section>
 
-      <section className={s.section}>
-        <h2 className={s.h2}>{t("pi.first")}</h2>
-        <p className={s.lead}>{t("pi.firstRule")}</p>
-        <ul className={s.points}>
-          {pointsTable.map((p) => <li key={p.key}><span>{t(`pts.${p.key}`)}</span><span className={s.num}>{t("points", { n: n(p.points) })}</span></li>)}
-        </ul>
+      {/* 4. Stock: what arrived, what was handed over, what is left. */}
+      <section className={s.band}>
+        <div className={s.inner}>
+          <Heading k="pi.stock" />
+          <table className={`${s.table} ${stockSeen ? s.on : ""}`} ref={stockRef}>
+            <thead><tr><th><span className={s.visuallyHidden}>{t("pi.stock")}</span></th><th>{t("pi.stock.received")}</th><th>{t("pi.stock.handedOver")}</th><th>{t("pi.stock.remaining")}</th></tr></thead>
+            <tbody>
+              {ITEMS.map((k) => {
+                return (
+                  <tr key={k}>
+                    <th scope="row">
+                      <span className={s.item}><Icon name={k} size={34} className={s.itemIcon} />{t(`item.${k}`)}</span>
+                      <Tally given={stock.handedOver[k]} left={stock.remaining[k]} per={unit} />
+                    </th>
+                    <td className={s.num}>{n(stock.received[k])}</td>
+                    <td className={s.num}>{n(stock.handedOver[k])}</td>
+                    <td className={`${s.num} ${s.leftNum} ${stock.remaining[k] === 0 ? s.warn : ""}`}>{n(stock.remaining[k])}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className={s.muted}>{unit > 1 ? t("pi.stock.unit.many", { n: n(unit) }) : t("pi.stock.unit.one")}</p>
+        </div>
       </section>
 
+      {/* 5. Not on the list? Beside flooded homes. */}
       <Missed key={data.palika.id} palikaId={data.palika.id} wards={data.palika.wards} contact={data.palika.contact} />
-
-      {data.palika.contact && (
-        <section className={s.section}>
-          <h2 className={s.h2}>{t("pi.contact")}</h2>
-          {/* A number becomes a call link; anything else (the demo's note) stays plain text. */}
-          {(data.palika.contact.match(/\d/g)?.length ?? 0) >= 6
-            ? <a className={s.phone} href={`tel:${data.palika.contact.replace(/[^\d+]/g, "")}`}>{data.palika.contact}</a>
-            : <p className={s.lead}>{data.palika.contact}</p>}
-        </section>
-      )}
     </>
   );
 }
 
-function Cell({ v, warnEmpty }: { v: number; warnEmpty?: boolean }) {
+// Stock as squares: filled for handed over, outlined for still in the store.
+// Fill and outline differ in shape as well as colour. They appear when the table comes into view.
+const TALLY_MAX = 120;
+function Tally({ given, left, per }: { given: number; left: number; per: number }) {
+  const g = Math.round(given / per), l = Math.round(left / per);
+  return (
+    <span className={s.tally} aria-hidden="true">
+      {Array.from({ length: g + l }, (_, i) => (
+        <span key={i} className={i < g ? s.unitGiven : s.unitLeft} style={{ transitionDelay: `${Math.min(i, 80) * 12}ms` }} />
+      ))}
+    </span>
+  );
+}
+
+// Seeded layout: the same lights stay in the same places between refreshes.
+// Positions come from the index only, never from any family. Status goes by
+// index too (received, then token, then nothing), so when one family's status
+// changes, exactly one light changes; the positions are random, so the kinds mix.
+function layout(count: number) {
+  let seed = 37;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  return Array.from({ length: count }, () => ({ x: 3 + rnd() * 94, y: 4 + rnd() * 92, size: rnd(), wake: rnd() }));
+}
+
+// The indices whose value changed since the last refresh, for a few seconds.
+// Nothing on the first render: only a change between refreshes is news.
+function useChanged<T>(values: readonly T[], ready: boolean, holdMs = 2600): ReadonlySet<number> {
+  const last = useRef<readonly T[] | null>(null);
+  const [changed, setChanged] = useState<ReadonlySet<number>>(new Set());
+  const sig = values.join(",");
+  useEffect(() => {
+    if (!ready) return;
+    const before = last.current;
+    last.current = values;
+    if (!before) return;
+    const now = new Set<number>();
+    values.forEach((v, i) => { if (before[i] !== v) now.add(i); });
+    if (now.size === 0) return;
+    setChanged(now);
+    const t = setTimeout(() => setChanged(new Set()), holdMs);
+    return () => clearTimeout(t);
+  }, [sig, ready]);
+  return changed;
+}
+
+// One light per family, drifting over the photo. The counts beside it say the same in words.
+// Lights shy away from a pointer; picking a kind in the legend brings those forward;
+// a light that changes between refreshes flares.
+function Swarm({ received, token, nothing, focus }: { received: number; token: number; nothing: number; focus: Lit | null }) {
+  const total = received + token + nothing;
+  const per = total > MAX_LIGHTS ? Math.ceil(total / MAX_LIGHTS) : 1;
+  const r = Math.round(received / per), tk = Math.round(token / per), nt = Math.round(nothing / per);
+  const spots = useMemo(() => layout(r + tk + nt), [r + tk + nt]);
+  // Start unlit, then light up: the change is the message.
+  const [lit, setLit] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLit(true), 350); return () => clearTimeout(id); }, []);
+  const statuses = spots.map((_, i): Lit => (i < r ? "received" : i < r + tk ? "token" : "nothing"));
+  const fresh = useChanged(statuses, lit);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = box.current;
+    const host = el?.parentElement;
+    if (!el || !host || calm()) return;
+    const kids = [...el.children] as HTMLElement[];
+    let raf = 0, px = -1e5, py = -1e5;
+    const reach = 140;
+    const apply = () => {
+      raf = 0;
+      const b = el.getBoundingClientRect();
+      for (const k of kids) {
+        const x = b.left + (parseFloat(k.style.left) / 100) * b.width;
+        const y = b.top + (parseFloat(k.style.top) / 100) * b.height;
+        const dx = x - px, dy = y - py;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < reach) {
+          const push = (1 - d / reach) * 42;
+          k.style.translate = `${(dx / d) * push}px ${(dy / d) * push}px`;
+          k.dataset.near = "";
+        } else if (k.style.translate) {
+          k.style.translate = "";
+          delete k.dataset.near;
+        }
+      }
+    };
+    const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(apply); };
+    const leave = () => { px = py = -1e5; if (!raf) raf = requestAnimationFrame(apply); };
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerleave", leave);
+    return () => { host.removeEventListener("pointermove", move); host.removeEventListener("pointerleave", leave); cancelAnimationFrame(raf); };
+  }, [spots.length]);
+
+  return (
+    <div className={s.swarm} ref={box} data-swarm="" data-focus={focus ?? undefined} aria-hidden="true">
+      {spots.map((p, i) => {
+        const status = statuses[i] ?? "nothing";
+        return (
+          <span key={i} className={s.spot} data-s={status} data-fresh={fresh.has(i) ? "" : undefined} style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${-(i % 17) * 0.7}s` }}>
+            <Firefly status={lit ? status : "unlit"} size={p.size > 0.72 ? "m" : "s"} delayMs={lit ? Math.round(p.wake * spots.length * 28) : undefined} />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// The big number counts up to its value, and rolls on when it changes.
+// Screen readers get the real number at once; the rolling digits are hidden from them.
+function Count({ value, className }: { value: number; className?: string }) {
   const { n } = useI18n();
-  return <td className={`${s.num} ${warnEmpty && v === 0 ? s.warn : ""}`}>{n(v)}</td>;
+  const [shown, setShown] = useState(() => (calm() ? value : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (calm()) { from.current = value; setShown(value); return; }
+    const start = performance.now(), a = from.current, ms = from.current === 0 ? 1500 : 1100;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const v = Math.round(a + (value - a) * (1 - Math.pow(1 - k, 3)));
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <span className={className}>
+      <span aria-hidden="true">{n(shown)}</span>
+      <span className={s.visuallyHidden}>{n(value)}</span>
+    </span>
+  );
+}
+
+// The mark, large, its lantern lit to the share of families who have received relief.
+// It flies in, then follows a pointer (or goes where you tap) among the lights,
+// keeping clear of the words, and flares when the share rises.
+function Lantern({ share }: { share: number }) {
+  const [on, setOn] = useState(0);
+  useEffect(() => { const id = setTimeout(() => setOn(share), 500); return () => clearTimeout(id); }, [share]);
+  const fig = useRef<HTMLElement>(null);
+  const fly = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = fig.current, wing = fly.current;
+    const host = el?.parentElement;
+    const area = host?.querySelector<HTMLElement>("[data-swarm]");
+    if (!el || !wing || !host || !area || calm()) return;
+    let raf = 0, x = 0, y = 0, tx = 0, ty = 0, face = 1, back = 0;
+    // Where the pointer is, as an offset from the mark's home, kept inside the lights' area.
+    const aim = (cx: number, cy: number) => {
+      const home = el.getBoundingClientRect(), box = area.getBoundingClientRect();
+      // The figure's own box stays home; only its inner part is moved.
+      const hx = home.left + home.width / 2, hy = home.top + home.height / 2;
+      const half = home.width / 2;
+      tx = Math.min(box.right - half, Math.max(box.left + half, cx)) - hx;
+      ty = Math.min(box.bottom - half, Math.max(box.top + half, cy)) - hy;
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    const step = () => {
+      const vx = (tx - x) * 0.05, vy = (ty - y) * 0.05;
+      x += vx; y += vy;
+      if (vx < -0.4) face = -1; else if (vx > 0.4) face = 1;
+      const tilt = Math.max(-14, Math.min(14, vy * 1.6));
+      wing.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(tilt * face).toFixed(1)}deg) scaleX(${face})`;
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.5 ? requestAnimationFrame(step) : 0;
+    };
+    const home = () => { tx = 0; ty = 0; if (!raf) raf = requestAnimationFrame(step); };
+    const move = (e: PointerEvent) => { if (e.pointerType === "mouse") aim(e.clientX, e.clientY); };
+    // A finger "leaves" after every tap; only a mouse leaving sends it home.
+    const leave = (e: PointerEvent) => { if (e.pointerType === "mouse") home(); };
+    // On a touch screen it goes where you tap, stays a moment, then flies home.
+    const tap = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("a, button, select, input, label"))) return;
+      aim(e.clientX, e.clientY);
+      clearTimeout(back);
+      back = window.setTimeout(home, 4000);
+    };
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerleave", leave);
+    host.addEventListener("pointerdown", tap);
+    return () => {
+      host.removeEventListener("pointermove", move);
+      host.removeEventListener("pointerleave", leave);
+      host.removeEventListener("pointerdown", tap);
+      cancelAnimationFrame(raf);
+      clearTimeout(back);
+    };
+  }, []);
+
+  return (
+    <figure className={s.lantern} ref={fig} aria-hidden="true">
+      <div className={s.lanternFly} ref={fly}>
+        <Mark size="100%" lit={on} flutter className={s.lanternMark} />
+      </div>
+    </figure>
+  );
+}
+
+// What changed in the last refresh, said in words beside the count, kept for
+// half a minute. What counts as news is decided by reliefNews (news.ts).
+function useNews(wards: readonly PublicWard[], received: number) {
+  const last = useRef<Snapshot | null>(null);
+  const [news, setNews] = useState<{ by: number; wards: number[] } | null>(null);
+  const sig = `${received}|${wards.map((w) => `${w.ward}:${w.received}:${w.families}`).join(",")}`;
+  useEffect(() => {
+    const now: Snapshot = { received, wards: wards.map(({ ward, received: r, families }) => ({ ward, received: r, families })) };
+    const before = last.current;
+    last.current = now;
+    const found = before && reliefNews(before, now);
+    if (found) setNews(found);
+  }, [sig]);
+  useEffect(() => {
+    if (!news) return;
+    const t = setTimeout(() => setNews(null), 30_000);
+    return () => clearTimeout(t);
+  }, [news]);
+  return news;
 }
 
 // Anonymous lights built from counts: lit (received), token, and unlit (nothing yet).
+// Each ward opens to its breakdown; its lights come on when it scrolls into view.
 function Wards({ wards }: { wards: PublicWard[] }) {
   const { t, n } = useI18n();
   const biggest = Math.max(1, ...wards.map((w) => w.families));
   const per = biggest > MAX_LIGHTS ? Math.ceil(biggest / MAX_LIGHTS) : 1;
-  const lights = (count: number) => Math.round(count / per);
   return (
     <>
-      <div className={s.wards}>
-        {wards.map((w) => (
-          <div key={w.ward} className={s.ward}>
-            <span className={s.wardName}>{t("ward.label", { n: n(w.ward) })}</span>
-            <span className={s.flies} aria-hidden="true">
-              {Array.from({ length: lights(w.received) }, (_, i) => <Firefly key={`r${i}`} status="received" size="s" />)}
-              {Array.from({ length: lights(w.token) }, (_, i) => <Firefly key={`t${i}`} status="token" size="s" />)}
-              {Array.from({ length: lights(w.nothing) }, (_, i) => <Firefly key={`n${i}`} status="nothing" size="s" />)}
-            </span>
-            <span className={`${s.wardCount} ${w.received === 0 ? s.warn : ""}`}>{t("pi.wardCount", { a: n(w.received), b: n(w.families) })}</span>
-          </div>
-        ))}
-      </div>
-      {per > 1 && <p className={s.muted}>{t("pi.scale", { n: n(per) })}</p>}
+      <ol className={s.wards}>
+        {wards.map((w) => <WardRow key={w.ward} w={w} per={per} />)}
+      </ol>
+      <p className={s.muted}>{per > 1 ? t("pi.scale", { n: n(per) }) : t("pi.oneLight")}</p>
     </>
+  );
+}
+
+// The value before the latest rise, for a few seconds after it rises between refreshes.
+// Only while `families` stays the same: a hand-over never changes it, but restoring
+// a removed family or reopening a duplicate raises both, and is not relief arriving.
+function useRiseFrom(value: number, families: number, ready: boolean, holdMs = 2600): number | null {
+  const last = useRef<{ value: number; families: number } | null>(null);
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const before = last.current;
+    last.current = { value, families };
+    if (before === null || value <= before.value || families !== before.families) return;
+    setFrom(before.value);
+    const t = setTimeout(() => setFrom(null), holdMs);
+    return () => clearTimeout(t);
+  }, [value, families, ready]);
+  return from;
+}
+
+function WardRow({ w, per }: { w: PublicWard; per: number }) {
+  const { t, n, lang } = useI18n();
+  const other: Lang = lang === "ne" ? "en" : "ne";
+  const [ref, seen] = useSeen<HTMLLIElement>();
+  const lights = (count: number) => Math.round(count / per);
+  // Lights at or past this index in the received group came on in the last refresh.
+  const risen = useRiseFrom(w.received, w.families, seen);
+  const fly = (status: Lit, count: number, offset: number) =>
+    Array.from({ length: lights(count) }, (_, i) => (
+      <Firefly
+        key={`${status}${i}`}
+        status={seen ? status : "unlit"}
+        size="m"
+        delayMs={seen && risen === null ? (offset + i) * 40 : undefined}
+        className={status === "received" && risen !== null && i >= lights(risen) ? s.burst : undefined}
+      />
+    ));
+  const share = (count: number) => `${(count / Math.max(1, w.families)) * 100}%`;
+  return (
+    <li ref={ref} className={s.wardItem} data-fresh={risen !== null ? "" : undefined}>
+      <details className={s.wardDetails}>
+        <summary className={s.ward}>
+          <span className={s.wardName}>
+            <span className={s.wardNum}>{n(w.ward)}</span>
+            <span className={s.wardLabel}>{t("ward.label", { n: n(w.ward) })}</span>
+            <span className={s.twin} lang={other} aria-hidden="true">{translate(other, "ward.label", { n: formatNumber(other, w.ward) })}</span>
+          </span>
+          <span className={s.flies} aria-hidden="true">
+            {fly("received", w.received, 0)}
+            {fly("token", w.token, lights(w.received))}
+            {fly("nothing", w.nothing, lights(w.received) + lights(w.token))}
+          </span>
+          <span className={s.wardCount}>
+            <span className={s.wardOf}>{t("pi.wardCount", { a: n(w.received), b: n(w.families) })}</span>
+            {w.nothing > 0 && <span className={s.warn}>{t("pi.wardNothing", { n: n(w.nothing) })}</span>}
+            <span className={s.more}>{t("pi.ward.more")}<Icon name="chevron" size={16} className={s.chev} /></span>
+          </span>
+        </summary>
+        <div className={s.breakdown}>
+          <span className={s.split} aria-hidden="true">
+            {LIT.map((k) => <span key={k} className={s[`split_${k}`]} style={{ width: share(w[k]) }} />)}
+          </span>
+          <ul className={s.splitLegend}>
+            {LIT.map((k) => (
+              <li key={k}><Firefly status={k} size="s" /><span>{t(`pi.legend.${k}`)}</span><b className={s.num}>{n(w[k])}</b></li>
+            ))}
+          </ul>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+// "Who goes first", as something to try: tick needs and watch the points add up,
+// from the palika's own published table. The sum comes from packages/core.
+function PointsTry({ table }: { table: readonly { key: PointsKey; points: number }[] }) {
+  const { t, n } = useI18n();
+  const [ticked, setTicked] = useState<PointsKey[]>([]);
+  const { total, counted } = pointsFromTable(table, ticked);
+  const max = Math.max(1, ...table.map((p) => p.points));
+  const toggle = (k: PointsKey) => setTicked((now) => (now.includes(k) ? now.filter((x) => x !== k) : [...now, k]));
+  const overruled = ticked.filter((k) => !counted.includes(k));
+  return (
+    <div className={s.try}>
+      <div className={s.tryList}>
+        <p className={s.lead}>{t("pi.try")}</p>
+        <div className={s.points}>
+          {table.map((p) => {
+            const on = counted.includes(p.key);
+            return (
+              <div key={p.key} className={`${s.pointRow} ${on ? s.pointOn : ""} ${overruled.includes(p.key) ? s.pointOff : ""}`}>
+                <Choice type="checkbox" checked={ticked.includes(p.key)} onChange={() => toggle(p.key)} aside={t("points", { n: n(p.points) })}>
+                  <span className={s.pointName}>{t(`pts.${p.key}`)}</span>
+                  <span className={s.pointBar} aria-hidden="true"><span style={{ width: `${(p.points / max) * 100}%` }} /></span>
+                </Choice>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className={s.tryTotal} aria-live="polite">
+        <span className={s.label}>{t("pi.try.total")}</span>
+        <span className={s.tryNum} key={total}>{n(total)}</span>
+        <span className={s.tryUnit}>{t("pi.try.unit")}</span>
+        <p className={s.lead}>{total > 0 ? t("pi.try.after") : t("pi.try.none")}</p>
+        {overruled.length > 0 && <p className={s.muted}>{t("pi.try.house")}</p>}
+        {ticked.length > 0 && <div><Action variant="quiet" onClick={() => setTicked([])}>{t("pi.try.clear")}</Action></div>}
+      </div>
+    </div>
   );
 }
 
@@ -179,6 +585,9 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
   const [f, setF] = useState(blank);
   const [msg, setMsg] = useState<{ key: MessageKey; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // On a successful send the firefly carries the report away, then comes back.
+  const [flying, setFlying] = useState(false);
+  useEffect(() => { if (!flying) return; const id = setTimeout(() => setFlying(false), 2600); return () => clearTimeout(id); }, [flying]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const send = async () => {
     setBusy(true);
@@ -187,16 +596,33 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
       await api.post(`/public/palikas/${palikaId}/missed`, { ward: Number(f.ward), head: f.head.trim(), phone: f.phone.trim(), tole: f.tole.trim(), note: f.note.trim() });
       setF(blank);
       setMsg({ key: "pi.missed.sent", ok: true });
+      setFlying(true);
     } catch (e) {
       setMsg({ key: e instanceof OfflineError ? "pi.missed.offline" : e instanceof ApiError && e.status === 429 ? "pi.missed.tooMany" : "pi.missed.error", ok: false });
     } finally {
       setBusy(false);
     }
   };
+  // A number becomes a call link; anything else (the demo's note) stays plain text.
+  const dialable = (contact.match(/\d/g)?.length ?? 0) >= 6;
   return (
-    <section className={s.section}>
-      <h2 className={s.h2}>{t("pi.missed.title")}</h2>
-      <p className={s.lead}>{t("pi.missed.lead")}</p>
+    <section className={s.missed}>
+      <div className={s.missedSide}>
+        <Photo photo={PHOTOS.biratnagar} className={s.missedPhoto} />
+        <span className={`${s.messenger} ${flying ? s.away : ""}`} aria-hidden="true"><Mark size="100%" lit={0.2} flutter /></span>
+        <div className={s.missedText}>
+          <Heading k="pi.missed.title" />
+          <p className={s.lead}>{t("pi.missed.lead")}</p>
+          {contact && (
+            <div className={s.helpline}>
+              <span className={s.label}>{t("pi.contact")}</span>
+              {dialable
+                ? <a className={s.phone} href={`tel:${contact.replace(/[^\d+]/g, "")}`}>{contact}</a>
+                : <p className={s.lead}>{contact}</p>}
+            </div>
+          )}
+        </div>
+      </div>
       <form className={s.form} autoComplete="off" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <label className={s.selectField}>
           <span className={s.label}>{t("pi.missed.ward")}</span>
@@ -213,5 +639,32 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
         <div><Action type="submit" disabled={busy || !f.ward || !f.head.trim()}>{t("pi.missed.send")}</Action></div>
       </form>
     </section>
+  );
+}
+
+function Footer() {
+  const { t } = useI18n();
+  return (
+    <footer className={s.foot}>
+      <div className={s.footMain}>
+        <p className={s.privacy}>{t("pi.privacy")}</p>
+        <nav className={s.footLinks}>
+          <a href="/palika/">{t("pi.staff")}</a>
+          <a href="/volunteer/">{t("pi.volunteers")}</a>
+        </nav>
+      </div>
+      <div className={s.credits}>
+        <h2 className={s.creditsTitle}>{t("pi.photos")}</h2>
+        <p className={s.muted}>{t("pi.photosNote")}</p>
+        <ul>
+          {Object.values(PHOTOS).map((p) => (
+            <li key={p.file}>
+              <span>{t(p.caption)}</span>{" "}
+              <a href={p.source} rel="noreferrer noopener" target="_blank">{t("pi.photo.credit", { who: p.who, licence: p.licence })}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </footer>
   );
 }
