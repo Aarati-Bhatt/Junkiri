@@ -68,7 +68,7 @@ These are product rules, enforced in code, not slogans:
 ```
 apps/
   volunteer/    Offline-first PWA for ward and Red Cross volunteers
-  office/       Console for ward offices, the palika office and partners
+  palika/       Junkiri Palika: console for ward offices, the palika office and partners
   public/       Public website and live public count
   authority/    District and province dashboard (phase 3)
   web/          One host that serves every surface from one origin
@@ -83,6 +83,8 @@ docs/
   ecosystem.md     Actors, roles, permissions, who sees what
   architecture.md  Event log, sync, deployment modes, security
   challenge.md     The CD-04 brief, its resources and what they change
+  plan.md          The plan to make it real, in phases
+  demo-script.md   The six-minute demo for the judges
 .claude/agents/    Specialist AI agents for this repo
 ```
 
@@ -93,7 +95,7 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 | Area | Choice | Why |
 |---|---|---|
 | Language | TypeScript, strict | One language from phone to server |
-| Apps | React 19, Vite 8: one multi-page host (`apps/web`) serving every surface | Agreed by the team. One origin lets the in-browser demo connect all surfaces |
+| Apps | React 19, Vite 8: one multi-page host (`apps/web`) serving every surface | Agreed by the team. One HTTPS origin for every surface and the API |
 | Workspace | npm workspaces | Built into Node, nothing extra to install |
 | Offline storage | IndexedDB via Dexie | Large, durable storage on cheap phones |
 | PWA | vite-plugin-pwa (Workbox) | Opens with no internet once loaded |
@@ -110,6 +112,7 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 ```bash
 npm install                 # install every workspace
 npm run seed:demo           # optional: the fictional "Namuna Palika (demo)"; prints sign-ins and volunteer codes
+npm run demo:remove         # optional: remove the demo palikas and their demo accounts again
 npm run dev                 # API on :8787 and the apps on :5173, then open:
                             #   /            public information
                             #   /volunteer/  Junkiri Volunteer (enrol with a code)
@@ -144,6 +147,7 @@ Import the **repository root** as one Vercel project. `vercel.json` runs `npm ru
 
 - **Figma:** [Junkiri — Design System & Prototype](https://www.figma.com/design/yyt7wnqUeRzgwLFZS2FM4N). Present the **Website — Home** page to try the interactive prototype (flows "Junkiri — desktop" and "Junkiri — mobile").
 - **Rules and components:** [packages/ui/README.md](packages/ui/README.md).
+- **Demo script:** [docs/demo-script.md](docs/demo-script.md).
 - **Project report:** `Junkiri-project-report.pdf` (kept outside the repo).
 
 ## Working with AI agents
