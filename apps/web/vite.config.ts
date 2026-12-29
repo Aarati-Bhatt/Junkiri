@@ -22,6 +22,10 @@ export default defineConfig({
         navigateFallbackAllowlist: [/^\/volunteer\//],
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // Take over the open page on the first visit, so everything precached
+        // (lazy chunks, fonts) is served offline before the next reload.
+        clientsClaim: true,
+        skipWaiting: true,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
