@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { generateToken, planRound, type ItemCounts } from "@junkiri/core";
+import { generateToken, planRound, secureRandom, type ItemCounts } from "@junkiri/core";
 import { translate, useI18n, type Lang } from "@junkiri/i18n";
 import { Action, Firefly, Wordmark } from "@junkiri/ui";
 import type { Ctx } from "./context";
@@ -26,7 +26,7 @@ export function Round({ ctx }: { ctx: Ctx }) {
     const taken = new Set(ctx.state.tokens.keys());
     const roundId = `round-${new Date().toISOString().slice(0, 16)}`;
     const events = covered.map((c) => {
-      const code = generateToken(Math.random, taken);
+      const code = generateToken(secureRandom, taken);
       taken.add(code);
       return ctx.make("token.issued", c.family.details.ward, {
         code, familyId: c.family.id, roundId, items: c.items,
@@ -36,6 +36,12 @@ export function Round({ ctx }: { ctx: Ctx }) {
     });
     await ctx.emit(events);
     setIssued(events.map((e) => (e.type === "token.issued" ? e.payload.code : "")));
+  };
+
+  // Printing names is recorded per slip: who printed, and when.
+  const printSlips = async () => {
+    await ctx.emit(paper.map((x) => ctx.make("token.printed", ctx.state.families.get(x.familyId)?.details.ward ?? null, { code: x.code })));
+    window.print();
   };
 
   const first = issued[0] ? ctx.state.tokens.get(issued[0]) : undefined;
@@ -93,9 +99,14 @@ export function Round({ ctx }: { ctx: Ctx }) {
       )}
       {paper.length > 0 && (
         <>
-          <div className={`${s.buttons} ${s.noPrint}`}>
+          <div className={`${s.stack} ${s.noPrint}`}>
             <p className={s.secondary}>{t("p.round.paper", { n: n(paper.length) })}</p>
-            <Action variant="secondary" onClick={() => window.print()}>{t("p.round.print")}</Action>
+            {ctx.may("issue_tokens") && (
+              <>
+                <p className={s.note}>{t("p.round.printWarn")}</p>
+                <div className={s.buttons}><Action variant="secondary" onClick={() => void printSlips()}>{t("p.round.print")}</Action></div>
+              </>
+            )}
           </div>
           {/* Only shown when printing: one slip per family without a phone. */}
           <div className={s.printOnly}>
@@ -104,13 +115,21 @@ export function Round({ ctx }: { ctx: Ctx }) {
               if (!fam) return null;
               return (
                 <div key={x.code} className={s.slip}>
-                  <Wordmark />
-                  <span className={s.legend}>{t("p.round.slip")}</span>
-                  <span className={s.slipCode}>{x.code}</span>
-                  <strong>{fam.details.head}</strong>
-                  <span>{t("ward.label", { n: n(fam.details.ward) })}{t("sep")}{fam.details.tole}</span>
-                  <span>{itemList(lang, { ...{ food: 0, tarp: 0, hygiene: 0 }, ...x.items })}</span>
-                  <span>{t("office.round.place", { n: n(fam.details.ward) })}, {t("office.round.window")}</span>
+                  {/* The office keeps the stub. The family's part has no name: at hand-over
+                      the volunteer asks for it, so a lost slip alone cannot collect relief. */}
+                  <div className={s.slipPart}>
+                    <span className={s.legend}>{t("p.round.stub")}</span>
+                    <strong>{fam.details.head}</strong>
+                    <span>{t("ward.label", { n: n(fam.details.ward) })}{t("sep")}<span className={s.num}>{x.code}</span></span>
+                  </div>
+                  <span className={s.cut}>{t("p.round.cut")}</span>
+                  <div className={s.slipPart}>
+                    <Wordmark />
+                    <span className={s.legend}>{t("p.round.slip")}</span>
+                    <span className={s.slipCode}>{x.code}</span>
+                    <span>{itemList(lang, { ...{ food: 0, tarp: 0, hygiene: 0 }, ...x.items })}</span>
+                    <span>{t("office.round.place", { n: n(fam.details.ward) })}, {t("office.round.window")}</span>
+                  </div>
                 </div>
               );
             })}

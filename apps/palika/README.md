@@ -2,7 +2,11 @@
 
 The console for the people who run relief: **ward offices, the palika office, and Red Cross or partner coordinators**. One app with views that change by role.
 
-**Status:** built at `/palika/`: sign-in, first-run setup (with a setup code), and the screens below, each shown only to the roles that may use them. Night theme by default, Daylight for bright rooms. Not built yet: editing priority points, audited exports, sending SMS (preview only).
+**Status:** built at `/palika/`: sign-in, first-run setup (with a setup code), and the screens below, each shown only to the roles that may use them. Night theme by default, Daylight for bright rooms.
+
+**On a shared office computer:** the console keeps a copy of the palika's list so it works through power and network cuts. So it shows nothing stored until the session is confirmed (its 12-hour end is checked even offline, then the server when online), signs out after 30 minutes without use, and sign-out in one tab clears every tab.
+
+Not built yet: editing priority points, audited exports, sending SMS (preview only).
 
 ## Views by role
 
@@ -22,7 +26,7 @@ Exact permissions: [docs/ecosystem.md](../../docs/ecosystem.md).
 | Today | One big number (families with nothing yet), decisions waiting, stock left, and each ward as a row of fireflies. Partners see public aggregates only |
 | Decisions | One queue: possible duplicates side by side ("keep this one" on each, or "two different families"), with Undo; tokens used twice; "I was missed" reports from the public page, registered on the spot; families to confirm (ward) |
 | Families | Search, each family's history, remove with a reason or undo a removal |
-| Next round | Families with nothing first, then points. The shortage is shown before the issue button. SMS preview in both languages; printable paper tokens for families without a phone |
+| Next round | Families with nothing first, then points. The shortage is shown before the issue button. SMS preview in both languages; printable paper tokens for families without a phone. Each slip has an office stub with the name and a family part without it, and every print is recorded (`token.printed`) |
 | Stock | Available, received, handed over, promised; record stock received |
 | People | Admin only: add staff and volunteers, one-time enrolment codes, sign a lost phone out, remove access |
 

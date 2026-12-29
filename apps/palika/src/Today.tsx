@@ -21,6 +21,9 @@ function StaffToday({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
   const families = rows.reduce((a, r) => a + r.families, 0);
   const nothing = rows.reduce((a, r) => a + r.nothing, 0);
   const active = [...ctx.state.families.values()].filter(isActive);
+  // A ward officer's copy lacks other wards' tokens, so stock comes from the palika-wide totals.
+  const { data } = usePublicPalika(ctx.wards ? ctx.session.palika.id : null);
+  const stockLeft = ctx.wards ? data?.totals.stock.remaining : ctx.state.stock.available;
 
   if (families === 0) {
     return (
@@ -43,7 +46,7 @@ function StaffToday({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
         </button>
         <div className={s.fact}>
           <span className={s.factLabel}>{t("p.today.stock")}</span>
-          <StockLine items={ctx.state.stock.available} />
+          {stockLeft && <StockLine items={stockLeft} />}
         </div>
       </section>
       {rows.filter((r) => r.families > 0 && r.received === 0).map((r) => <p key={r.ward} className={s.note}>{t("office.ov.waiting", { n: n(r.ward) })}</p>)}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ItemCounts } from "@junkiri/core";
 import { useI18n } from "@junkiri/i18n";
+import { usePublicPalika } from "@junkiri/sync";
 import { Action, Field } from "@junkiri/ui";
 import type { Ctx } from "./context";
 import s from "./palika.module.css";
@@ -13,6 +14,10 @@ export function Stock({ ctx }: { ctx: Ctx }) {
   const { session } = ctx;
   const defaultSource = session.user.role === "partner_coordinator" && session.user.org ? session.user.org : lang === "ne" ? session.palika.nameNe : session.palika.nameEn;
   const [form, setForm] = useState({ food: "", tarp: "", hygiene: "", source: defaultSource });
+  // Ward officers and partners hold only part of the log; their numbers come from
+  // the palika-wide public totals. Partners list only their own organisation's entries.
+  const scoped = session.user.role === "ward_officer" || session.user.role === "partner_coordinator";
+  const pub = usePublicPalika(scoped ? session.palika.id : null).data?.totals.stock;
   const count = (v: string) => Math.max(0, Number.parseInt(v || "0", 10) || 0);
   const cell = (label: string, items: ItemCounts, warnEmpty = false) => (
     <div className={s.stockCell}>
@@ -24,10 +29,20 @@ export function Stock({ ctx }: { ctx: Ctx }) {
     <>
       <h1 className={s.title}>{t("office.tab.stock")}</h1>
       <div className={s.stockGrid}>
-        {cell(t("office.stock.available"), st.available, true)}
-        {cell(t("office.stock.received"), st.received)}
-        {cell(t("office.stock.handedOver"), st.handedOver)}
-        {cell(t("office.stock.promised"), st.promised)}
+        {scoped ? pub && (
+          <>
+            {cell(t("office.stock.available"), pub.remaining, true)}
+            {cell(t("office.stock.received"), pub.received)}
+            {cell(t("office.stock.handedOver"), pub.handedOver)}
+          </>
+        ) : (
+          <>
+            {cell(t("office.stock.available"), st.available, true)}
+            {cell(t("office.stock.received"), st.received)}
+            {cell(t("office.stock.handedOver"), st.handedOver)}
+            {cell(t("office.stock.promised"), st.promised)}
+          </>
+        )}
       </div>
       {ctx.may("record_stock") && (
         <form className={s.card} onSubmit={(e) => {

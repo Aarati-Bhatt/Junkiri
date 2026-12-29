@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { can, decisionQueue, makeEvent, type Actor, type JunkiriEvent } from "@junkiri/core";
 import { I18nProvider, useI18n, type MessageKey } from "@junkiri/i18n";
-import { accountKey, api, clearSession, loadSession, saveSession, useEngine, type Session, type SyncStatus } from "@junkiri/sync";
+import { accountKey, api, ApiError, clearSession, loadSession, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
 import { Action, Field, Icon, Wordmark } from "@junkiri/ui";
 import { errorKey, type Ctx, type Tab } from "./context";
 import { Decisions } from "./Decisions";
@@ -20,18 +20,60 @@ export function PalikaApp() {
   );
 }
 
+// Nobody at the desk this long: sign out and clear this computer.
+const IDLE_MS = 30 * 60_000;
+
 function Root() {
   const [session, setSession] = useState<Session | null>(() => loadSession("palika"));
   const [ended, setEnded] = useState(false);
+  const [checked, setChecked] = useState(false);
   useTheme();
-  if (!session) return <Gate ended={ended} onIn={(next) => { saveSession("palika", next); setSession(next); setEnded(false); }} />;
-  return <Console key={accountKey(session)} session={session} onOut={(byServer) => {
-    // Reached once per tab, or again from another tab's broadcast; only the first counts.
-    if (!loadSession("palika")) return;
+
+  // Sign-out can arrive twice (this tab, then another tab's broadcast or storage
+  // event). The screen always resets; only the first call sets the message.
+  const endedOnce = useRef(false);
+  const end = useCallback((byServer: boolean) => {
+    const first = !endedOnce.current;
+    endedOnce.current = true;
     clearSession("palika");
     setSession(null);
-    setEnded(byServer);
-  }} />;
+    if (first) setEnded(byServer);
+  }, []);
+
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === "junkiri.session.palika" && e.newValue === null) end(true); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, [end]);
+
+  // This computer holds the palika's family list. Before showing any of it, the
+  // session must not have ended: by its own clock (works offline), then by the server.
+  useEffect(() => {
+    if (!session || checked) return;
+    let alive = true;
+    const wipe = async () => {
+      await wipeAccount(accountKey(session));
+      if (alive) end(true);
+    };
+    if (session.expiresAt && Date.parse(session.expiresAt) <= Date.now()) {
+      void wipe();
+      return;
+    }
+    if (!navigator.onLine) {
+      setChecked(true);
+      return;
+    }
+    const slow = window.setTimeout(() => { if (alive) setChecked(true); }, 4000);
+    api.get("/me", session.token).then(
+      () => { if (alive) setChecked(true); },
+      (e) => { if (e instanceof ApiError && e.status === 401) void wipe(); else if (alive) setChecked(true); },
+    ).finally(() => window.clearTimeout(slow));
+    return () => { alive = false; window.clearTimeout(slow); };
+  }, [session, checked, end]);
+
+  if (!session) return <Gate ended={ended} onIn={(next) => { saveSession("palika", next); endedOnce.current = false; setEnded(false); setChecked(true); setSession(next); }} />;
+  if (!checked) return <div className={s.shell} />;
+  return <Console key={accountKey(session)} session={session} onOut={end} />;
 }
 
 // ---------- Theme: Night by default, Daylight for bright rooms ----------
@@ -80,7 +122,7 @@ function SignIn({ ended, onIn, onSetup }: { ended: boolean; onIn: (s: Session) =
   const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<MessageKey | null>(ended ? "v.enrol.signedOut" : null);
+  const [error, setError] = useState<MessageKey | null>(ended ? "p.signin.ended" : null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true);
@@ -184,6 +226,33 @@ function Console({ session, onOut }: { session: Session; onOut: (byServer: boole
 
   const actor: Actor = { userId: session.user.id, displayName: session.user.name, role: session.user.role, orgId: session.user.org || null, deviceId: "web" };
   const eventById = useMemo(() => new Map(sync.events.map((e) => [e.id, e])), [sync.events]);
+
+  const signOut = async (byServer: boolean) => {
+    try {
+      await api.post("/auth/logout", {}, session.token);
+    } catch {
+      // Offline or already ended: the local copy is cleared either way.
+    }
+    await sync.engine?.destroy();
+    onOut(byServer);
+  };
+  const latestSignOut = useRef(signOut);
+  latestSignOut.current = signOut;
+  useEffect(() => {
+    let timer = 0;
+    const arm = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void latestSignOut.current(true), IDLE_MS); };
+    const kinds = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    for (const k of kinds) window.addEventListener(k, arm, { passive: true });
+    arm();
+    return () => { window.clearTimeout(timer); for (const k of kinds) window.removeEventListener(k, arm); };
+  }, []);
+  // The session's own end, even with no signal.
+  useEffect(() => {
+    if (!session.expiresAt) return;
+    const ms = Math.min(Math.max(0, Date.parse(session.expiresAt) - Date.now()), 2 ** 31 - 1);
+    const timer = window.setTimeout(() => void latestSignOut.current(true), ms);
+    return () => window.clearTimeout(timer);
+  }, [session.expiresAt]);
   if (!sync.state || !sync.status) return <div className={s.shell} />;
 
   const wards = session.user.role === "ward_officer" ? session.user.wards : null;
@@ -195,16 +264,6 @@ function Console({ session, onOut }: { session: Session; onOut: (byServer: boole
     go,
   };
   const waiting = decisionQueue(sync.state, wards ?? undefined).filter((d) => d.kind !== "unconfirmed" || ctx.may("confirm_family")).length;
-  const signOut = async () => {
-    try {
-      await api.post("/auth/logout", {}, session.token);
-    } catch {
-      // Offline or already ended: the local copy is cleared either way.
-    }
-    await sync.engine?.destroy();
-    onOut(false);
-  };
-
   return (
     <div className={s.shell}>
       <header className={`${s.top} ${s.noPrint}`}>
@@ -218,7 +277,7 @@ function Console({ session, onOut }: { session: Session; onOut: (byServer: boole
           <span className={s.who}>{session.user.name}<small>{t(`p.role.${session.user.role}`)}</small></span>
           <button type="button" className={s.textBtn} onClick={toggle}>{t("lang.switch")}</button>
           <button type="button" className={s.textBtn} onClick={flipTheme}>{theme === "night" ? t("p.theme.day") : t("p.theme.night")}</button>
-          <button type="button" className={s.textBtn} onClick={() => void signOut()}><Icon name="logout" size={18} />{t("p.signout")}</button>
+          <button type="button" className={s.textBtn} onClick={() => void signOut(false)}><Icon name="logout" size={18} />{t("p.signout")}</button>
         </span>
       </header>
       <nav className={`${s.nav} ${s.noPrint}`} aria-label={t("p.app")}>

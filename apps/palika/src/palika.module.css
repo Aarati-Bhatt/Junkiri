@@ -93,7 +93,9 @@ button.fact:hover .factLabel { color: var(--color-text-primary); }
 .sms { font-family: var(--font-mono); font-size: 14px; padding: 16px; border: 1px dashed var(--color-border-strong); max-width: 520px; }
 .smsNe { font-family: var(--font-body); font-size: 15px; }
 .printOnly { display: none; }
-.slip { display: grid; gap: 6px; padding: 20px; border: 1px dashed currentColor; break-inside: avoid; }
+.slip { display: grid; gap: 10px; padding: 16px; border: 1px solid currentColor; break-inside: avoid; }
+.slipPart { display: grid; gap: 4px; }
+.cut { border-top: 1px dashed currentColor; padding-top: 4px; font-size: 11px; }
 .slipCode { font-family: var(--font-mono); font-size: 32px; letter-spacing: 0.12em; }
 
 /* Stock */
