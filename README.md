@@ -127,6 +127,18 @@ Locally the API uses PGlite in `services/api/.data/` (stop `npm run dev` before 
 
 Requirements: Node 24 or newer and npm 11 or newer.
 
+### Deploy (Vercel, one project)
+
+Import the **repository root** as one Vercel project. `vercel.json` runs `npm run build:vercel`, which writes the Build Output API folder: the three apps as static files and the API as one Node function at `/api`, all on one HTTPS address.
+
+| Setting | Value |
+|---|---|
+| Root directory | `./` (the repository root), framework preset **Other** |
+| `DATABASE_URL` | The Neon connection string (the same as `services/api/.env.local`) |
+| `SETUP_CODE` | A long phrase only your team knows. It is needed once, at `/palika/` → "Setting up a new palika". Without it, setup stays closed |
+
+`npm run build:vercel` also works locally. Run the function against Neon with `node --env-file=services/api/.env.local` to check it before deploying.
+
 ## Design
 
 - **Figma:** [Junkiri — Design System & Prototype](https://www.figma.com/design/yyt7wnqUeRzgwLFZS2FM4N). Present the **Website — Home** page to try the interactive prototype (flows "Junkiri — desktop" and "Junkiri — mobile").
