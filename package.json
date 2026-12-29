@@ -12,7 +12,7 @@
     "packages/ui",
     "packages/sync",
     "apps/volunteer",
-    "apps/office",
+    "apps/palika",
     "apps/public",
     "apps/web",
     "services/api"
@@ -28,7 +28,8 @@
     "dev:api": "npm run dev -w @junkiri/api",
     "seed:demo": "npm run seed:demo -w @junkiri/api",
     "dev:web": "npm run dev -w @junkiri/web",
-    "test:volunteer": "node scripts/volunteer-flow.mjs"
+    "test:volunteer": "node scripts/volunteer-flow.mjs",
+    "test:palika": "node scripts/palika-flow.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

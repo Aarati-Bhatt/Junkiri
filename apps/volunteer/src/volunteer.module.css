@@ -63,6 +63,7 @@
 .keyQuiet { background: transparent; font-size: 15px; font-weight: 600; }
 .pinMsg { min-height: 22px; text-align: center; font-size: 14px; color: var(--color-status-nothing); }
 .small { font-size: 13px; color: var(--color-text-secondary); text-align: center; }
+.resetBtn { align-self: center; min-height: 48px; margin-bottom: calc(16px + env(safe-area-inset-bottom)); border: 0; background: none; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--color-text-primary); }
 
 /* Account */
 .facts { display: grid; gap: 14px; padding: 0 20px 24px; }

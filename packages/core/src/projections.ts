@@ -154,6 +154,16 @@ export function project(events: readonly JunkiriEvent[]): State {
         }
         break;
       }
+      case "duplicate.reopened": {
+        const { a, b } = e.payload;
+        resolved.delete(pairKey(a, b));
+        for (const [x, y] of [[a, b], [b, a]] as const) {
+          const f = families.get(x);
+          if (f?.mergedInto === y) f.mergedInto = null;
+          f?.history.push(e.id);
+        }
+        break;
+      }
       case "stock.received":
         addItems(stock.received, e.payload.items);
         stock.sources.push({ source: e.payload.source, items: e.payload.items, at: e.occurredAt });
@@ -177,6 +187,11 @@ export function project(events: readonly JunkiriEvent[]): State {
       case "token.followed_up":
         followedUp.add(e.payload.laterEventId);
         break;
+      case "token.printed": {
+        const t = tokens.get(e.payload.code);
+        if (t) families.get(t.familyId)?.history.push(e.id);
+        break;
+      }
       case "token.redeemed": {
         const t = tokens.get(e.payload.code);
         if (!t) break;

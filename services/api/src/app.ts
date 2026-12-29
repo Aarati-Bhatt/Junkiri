@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import {
-  authorize, can, project, publicTotals, parseIncoming, ulid,
-  type Actor, type Incoming, type JunkiriEvent, type Role,
+  authorize, can, forVolunteer, project, publicTotals, parseIncoming, ulid,
+  type Actor, type EventType, type Incoming, type JunkiriEvent, type Role,
 } from "@junkiri/core";
 import type { Db, Queryable } from "./db";
 import { hashPassword, newEnrolmentCode, newId, newToken, normaliseCode, rateLimiter, sameSecret, sha256, slug, verifyPassword } from "./security";
@@ -29,6 +29,10 @@ const STAFF_ROLES = ["palika_admin", "palika_officer", "ward_officer", "partner_
 const WEB_SESSION_HOURS = 12;
 const ENROLMENT_HOURS = 72;
 const PULL_LIMIT = 500;
+// Reserved for the demo seed (seed-demo.ts), which resets this palika.
+export const DEMO_PALIKA_ID = "namuna-demo";
+// Events that may have no ward: stock, and duplicate decisions across two wards.
+const WARDLESS = new Set<EventType>(["stock.received", "duplicate.resolved", "duplicate.reopened"]);
 const PUSH_LIMIT = 200;
 
 const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
@@ -83,6 +87,9 @@ export function createApp(db: Db, config: Config = {}) {
     return token;
   }
 
+  // A minute early, so the browser ends the session before the server refuses it.
+  const webExpiry = () => new Date(Date.now() + WEB_SESSION_HOURS * 3_600_000 - 60_000).toISOString();
+
   async function me(palikaId: string, userId: string) {
     const [u] = await db.query<{ id: string; role: string; display_name: string; org_name: string; wards: number[]; email: string | null }>(
       "select id, role, display_name, org_name, wards, email from users where id = $1", [userId]);
@@ -124,7 +131,9 @@ export function createApp(db: Db, config: Config = {}) {
     if (!a.name?.trim() || !a.email?.includes("@") || (a.password?.length ?? 0) < 8) return bad(c, 400, "Admin name, email and a password of 8+ characters are needed");
     const email = a.email.trim().toLowerCase();
     if ((await db.query("select 1 from users where email = $1", [email])).length) return bad(c, 409, "That email is already used");
-    const palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
+    let palikaId = DEMO_PALIKA_ID;
+    // The demo seed owns and resets "namuna-demo", so setup must never produce it.
+    while (palikaId === DEMO_PALIKA_ID) palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
     const userId = newId("usr");
     const hash = await hashPassword(a.password!);
     const token = await db.tx(async (q) => {
@@ -132,7 +141,7 @@ export function createApp(db: Db, config: Config = {}) {
       await q.query("insert into users (id, palika_id, role, display_name, email, password_hash) values ($1, $2, 'palika_admin', $3, $4, $5)", [userId, palikaId, a.name!.trim(), email, hash]);
       return createSession(q, userId, "web", null);
     });
-    return c.json({ token, ...(await me(palikaId, userId)) }, 201);
+    return c.json({ token, expiresAt: webExpiry(), ...(await me(palikaId, userId)) }, 201);
   });
 
   app.post("/auth/login", async (c) => {
@@ -144,7 +153,7 @@ export function createApp(db: Db, config: Config = {}) {
     const ok = u && u.active && u.role !== "volunteer" && (await verifyPassword(b?.password ?? "", u.password_hash));
     if (!ok) return bad(c, 401, "Email or password is wrong");
     const token = await createSession(db, u.id, "web", null);
-    return c.json({ token, ...(await me(u.palika_id, u.id)) });
+    return c.json({ token, expiresAt: webExpiry(), ...(await me(u.palika_id, u.id)) });
   });
 
   app.post("/enrol", async (c) => {
@@ -256,18 +265,20 @@ export function createApp(db: Db, config: Config = {}) {
     const p = e.payload as Record<string, unknown>;
     const familyWard = async (familyId: string) => {
       if (batch.has(familyId)) return batch.get(familyId)!;
-      const [r] = await q.query<{ ward: number }>("select (payload->'details'->>'ward')::int as ward from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2", [palikaId, familyId]);
+      const [r] = await q.query<{ ward: number }>("select (payload->'details'->>'ward')::int as ward from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2 order by seq limit 1", [palikaId, familyId]);
       return r?.ward ?? null;
     };
     switch (e.type) {
       case "family.registered": return (p.details as { ward: number }).ward;
       case "stock.received": return null;
-      case "duplicate.resolved": {
+      case "duplicate.resolved":
+      case "duplicate.reopened": {
         const a = await familyWard(String(p.a));
         const b = await familyWard(String(p.b));
         return a !== null && a === b ? a : null;
       }
-      case "token.followed_up": {
+      case "token.followed_up":
+      case "token.printed": {
         const [r] = await q.query<{ family: string }>("select payload->>'familyId' as family from events where palika_id = $1 and type = 'token.issued' and payload->>'code' = $2", [palikaId, String(p.code)]);
         return r ? familyWard(r.family) : null;
       }
@@ -307,7 +318,22 @@ export function createApp(db: Db, config: Config = {}) {
             continue;
           }
           const e = parsed.event;
+          const p = e.payload as { familyId?: unknown };
+          if (e.type === "family.registered") {
+            const familyId = String(p.familyId);
+            const [taken] = batchWards.has(familyId) ? [true] : await q.query("select 1 from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2", [s.palikaId, familyId]);
+            if (taken) {
+              rejected.push({ id: e.id, reason: "family id already registered" });
+              continue;
+            }
+          }
           const ward = await wardFor(q, s.palikaId, e, batchWards);
+          // Every family and token event must belong to a known family's ward, or it
+          // could reach the wrong ward's phones and officers.
+          if (ward === null && !WARDLESS.has(e.type)) {
+            rejected.push({ id: e.id, reason: "unknown family" });
+            continue;
+          }
           const denied = authorize(e, { role: s.role, wards: s.wards }, can, ward);
           if (denied) {
             rejected.push({ id: e.id, reason: denied });
@@ -326,18 +352,19 @@ export function createApp(db: Db, config: Config = {}) {
 
     // Down-sync, scoped by role. Partners never receive family events.
     const scope =
-      s.role === "partner_coordinator" ? "and type = 'stock.received'"
-      : s.role === "volunteer" ? "and ward_id = any($3::int[]) and type not like 'missed.%'"
-      : s.role === "ward_officer" ? "and (ward_id = any($3::int[]) or ward_id is null)"
+      s.role === "partner_coordinator" ? "and type = 'stock.received' and actor->>'orgId' = $4"
+      : s.role === "volunteer" ? "and ward_id = any($4::int[]) and type not like 'missed.%'"
+      : s.role === "ward_officer" ? "and (ward_id = any($4::int[]) or ward_id is null)"
       : "";
-    const params: unknown[] = [s.palikaId, cursor];
-    if (s.wards && scope.includes("$3")) params.push(s.wards);
-    const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 and seq > $2 ${scope} order by seq limit ${PULL_LIMIT + 1}`, params);
-    const more = rows.length > PULL_LIMIT;
-    const events = rows.slice(0, PULL_LIMIT).map(toEvent);
+    // Read the high-water mark first and only pull up to it: an event committed
+    // after this point gets a higher seq and arrives on the next pull.
     const [top] = await db.query<{ seq: number }>("select coalesce(max(seq), 0)::int as seq from events where palika_id = $1", [s.palikaId]);
-    // The cursor is the last seq this client has now seen; when nothing in scope
-    // is newer, jump to the palika's latest so the next pull starts there.
+    const params: unknown[] = [s.palikaId, cursor, top!.seq];
+    if (scope.includes("$4")) params.push(s.role === "partner_coordinator" ? s.orgName : s.wards);
+    const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 and seq > $2 and seq <= $3 ${scope} order by seq limit ${PULL_LIMIT + 1}`, params);
+    const more = rows.length > PULL_LIMIT;
+    const events = rows.slice(0, PULL_LIMIT).map(toEvent).map((e) => (s.role === "volunteer" ? forVolunteer(e, s.userId) : e));
+    // When nothing in scope is newer, jump to the high-water mark so the next pull starts there.
     const nextCursor = more ? events[events.length - 1]!.seq! : Math.max(cursor, top!.seq);
     if (s.deviceId) await db.query("update devices set last_seen_at = now() where id = $1", [s.deviceId]);
     return c.json({ accepted, rejected, events, cursor: nextCursor, more });
@@ -378,8 +405,14 @@ export function createApp(db: Db, config: Config = {}) {
     const parsed = parseIncoming(candidate);
     if (!parsed.ok || Number(b?.ward) > p.wards) return bad(c, 400, "Choose a ward and write the family head's name");
     const actor: Actor = { userId: "public", displayName: "Public form", role: "system", orgId: null, deviceId: "public" };
-    await db.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb)",
-      [candidate.id, id, candidate.type, candidate.wardId, JSON.stringify(actor), candidate.occurredAt, JSON.stringify(parsed.event.payload)]);
+    // Same lock as /sync: every write to a palika's log takes it, so seq order
+    // equals commit order and a pull never skips an event.
+    await db.tx(async (q) => {
+      await q.query("select pg_advisory_xact_lock(hashtext($1))", [id]);
+      await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb)",
+        [candidate.id, id, candidate.type, candidate.wardId, JSON.stringify(actor), candidate.occurredAt, JSON.stringify(parsed.event.payload)]);
+    });
+    publicCache.delete(id);
     // No echo of what was sent.
     return c.json({ ok: true }, 201);
   });

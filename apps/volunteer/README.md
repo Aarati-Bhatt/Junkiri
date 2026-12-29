@@ -2,7 +2,7 @@
 
 The phone app for **ward volunteers and Red Cross volunteers**. They register affected families and hand over relief, often in places with no signal.
 
-**Status:** built (`/volunteer/?device=sarita` or `?device=dipak`). Offline is simulated with a Signal switch in the in-browser demo. Not built yet: PIN, encryption, real offline (service worker).
+**Status:** built at `/volunteer/`: enrol with a one-time code from the palika, a 4-digit PIN, and it opens and works with no signal after the first visit (service worker). A revoked phone wipes itself the next time it opens online, before the PIN pad. Not built yet: encrypting the data on the phone, scanning a QR code.
 
 ## Who uses it
 
@@ -13,7 +13,8 @@ The phone app for **ward volunteers and Red Cross volunteers**. They register af
 
 | Screen | Purpose |
 |---|---|
-| Unlock | 6-digit PIN, works offline |
+| Enrol | Type the one-time code from the palika office |
+| Unlock | 4-digit PIN, works offline. "Use a new code" clears the phone |
 | Ward list | Families in the volunteer's wards, with status (nothing yet, token, received). Search by name or tole |
 | Register a family | Family head, phone if any, ward and tole, family size, house damage, needs |
 | Hand over | Type or scan the token code, check the name, give the goods, mark the token used |

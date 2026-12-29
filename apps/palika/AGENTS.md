@@ -1,4 +1,4 @@
-# AGENTS.md: apps/office
+# AGENTS.md: apps/palika
 
 These rules add to the root [AGENTS.md](../../AGENTS.md).
 

@@ -33,7 +33,7 @@ export default defineConfig({
       input: {
         public: page("./index.html"),
         volunteer: page("./volunteer/index.html"),
-        office: page("./office/index.html"),
+        palika: page("./palika/index.html"),
       },
     },
   },

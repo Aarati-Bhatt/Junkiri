@@ -1,5 +1,6 @@
 import { POINTS_TABLE } from "./priority";
 import { wardTotals, type State } from "./projections";
+import type { JunkiriEvent } from "./events";
 import type { ItemCounts, RemovalCategory } from "./types";
 
 // Public and authority views. These types have no name, phone, tole or token
@@ -80,4 +81,14 @@ export function publicTotals(state: State, palikaId: string, threshold = SMALL_W
     stock: { received: { ...state.stock.received }, handedOver: { ...state.stock.handedOver }, remaining },
     pointsTable: POINTS_TABLE,
   };
+}
+
+// What a volunteer phone may hold (docs/ecosystem.md, section 3): never a removal
+// reason, and no phone number for a family someone else registered.
+export function forVolunteer(e: JunkiriEvent, userId: string): JunkiriEvent {
+  if (e.type === "family.removed") return { ...e, payload: { ...e.payload, reason: "" } };
+  if (e.actor.userId === userId) return e;
+  if (e.type === "family.registered") return { ...e, payload: { ...e.payload, details: { ...e.payload.details, phone: null } } };
+  if (e.type === "family.updated" && "phone" in e.payload.changes) return { ...e, payload: { ...e.payload, changes: { ...e.payload.changes, phone: null } } };
+  return e;
 }

@@ -4,7 +4,7 @@ Junkiri is built around **one append-only event log**. Phones, the office consol
 
 ```
 ┌──────────────────────┐     ┌──────────────────────┐
-│ apps/volunteer        │     │ apps/office           │
+│ apps/volunteer        │     │ apps/palika           │
 │  React PWA            │     │  React console        │
 │  packages/sync        │     │  packages/sync        │
 │  ├ local event log    │     │  (online first,       │

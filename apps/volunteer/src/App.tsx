@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeFamilies, makeEvent, namuna, packageFor, parseToken, ulid,
   type Actor, type EventType, type FamilyDetails, type FamilyView, type HouseDamage, type JunkiriEvent, type Payloads, type State,
 } from "@junkiri/core";
 import { I18nProvider, useI18n } from "@junkiri/i18n";
-import { accountKey, api, ApiError, clearSession, loadSession, OfflineError, saveSession, useEngine, type Session, type SyncStatus } from "@junkiri/sync";
+import { accountKey, api, ApiError, clearSession, loadSession, OfflineError, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
 import { Action, Choice, Field, Firefly, Icon, Stepper, Wordmark } from "@junkiri/ui";
 import { checkPin, clearPin, hasPin, lockedFor, pinSupported, setPin } from "./pin";
 import s from "./volunteer.module.css";
@@ -20,22 +20,66 @@ export function VolunteerApp() {
 }
 
 function Root() {
+  const { t } = useI18n();
   const [session, setSession] = useState<Session | null>(() => loadSession("volunteer"));
   const [unlocked, setUnlocked] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const account = session ? accountKey(session) : "";
 
+  // Sign-out can arrive twice (this tab, then a broadcast or storage event from
+  // another). The screen always resets; only the first call sets the message.
+  const ended = useRef(false);
   const end = useCallback((byServer: boolean) => {
+    const first = !ended.current;
+    ended.current = true;
     if (session) clearPin(accountKey(session));
     clearSession("volunteer");
     setSession(null);
     setUnlocked(false);
-    setSignedOut(byServer);
+    if (first) setSignedOut(byServer);
   }, [session]);
 
-  if (!session) return <Enrol signedOut={signedOut} onDone={(next) => { saveSession("volunteer", next); setSession(next); setUnlocked(false); }} />;
+  // Another tab signed out, even while this one sits on the PIN pad with no engine.
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === "junkiri.session.volunteer" && e.newValue === null) end(true); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, [end]);
+
+  // A lost phone may never be unlocked again. Ask the server first (on open, and
+  // whenever signal returns): if this phone was revoked, wipe it before anyone
+  // sees the PIN pad.
+  useEffect(() => {
+    if (!session) return;
+    let alive = true;
+    const check = () => {
+      if (!navigator.onLine) return;
+      api.get("/me", session.token).catch(async (e) => {
+        if (alive && e instanceof ApiError && e.status === 401) {
+          await wipeAccount(accountKey(session));
+          end(true);
+        }
+      });
+    };
+    check();
+    window.addEventListener("online", check);
+    return () => { alive = false; window.removeEventListener("online", check); };
+  }, [session, end]);
+
+  const reset = async () => {
+    if (!session || !window.confirm(t("v.pin.resetAsk"))) return;
+    try {
+      await api.post("/auth/logout", {}, session.token);
+    } catch {
+      // Offline: the phone is still cleared; the office can sign it out too.
+    }
+    await wipeAccount(accountKey(session));
+    end(false);
+  };
+
+  if (!session) return <Enrol signedOut={signedOut} onDone={(next) => { saveSession("volunteer", next); ended.current = false; setSignedOut(false); setSession(next); setUnlocked(false); }} />;
   if (!hasPin(account)) return <PinSetup account={account} onDone={() => setUnlocked(true)} />;
-  if (!unlocked) return <PinUnlock account={account} onDone={() => setUnlocked(true)} />;
+  if (!unlocked) return <PinUnlock account={account} onDone={() => setUnlocked(true)} onReset={() => void reset()} />;
   return <Main session={session} onEnd={end} />;
 }
 
@@ -123,7 +167,7 @@ function PinSetup({ account, onDone }: { account: string; onDone: () => void }) 
   );
 }
 
-function PinUnlock({ account, onDone }: { account: string; onDone: () => void }) {
+function PinUnlock({ account, onDone, onReset }: { account: string; onDone: () => void; onReset: () => void }) {
   const { t } = useI18n();
   const [msg, setMsg] = useState("");
   return (
@@ -134,7 +178,8 @@ function PinUnlock({ account, onDone }: { account: string; onDone: () => void })
         if (await checkPin(account, p)) onDone();
         else { const w = lockedFor(account); setMsg(w > 0 ? t("v.pin.wait", { s: w }) : t("v.pin.wrong")); }
       }} />
-      <p className={s.small} style={{ paddingBottom: 24 }}>{t("v.pin.forgot")}</p>
+      <p className={s.small}>{t("v.pin.forgot")}</p>
+      <button type="button" className={s.resetBtn} onClick={onReset}>{t("v.pin.reset")}</button>
     </div>
   );
 }
@@ -166,7 +211,16 @@ function Main({ session, onEnd }: { session: Session; onEnd: (byServer: boolean)
         await sync.append([emit("token.redeemed", f.details.ward, { code, familyId: f.id })]);
         done(t("v.ho.done"));
       }} />}
-      {screen === "account" && <Account session={session} outbox={sync.status.outbox} onBack={() => setScreen("home")} onSignOut={async () => { await sync.engine?.destroy(); onEnd(false); }} />}
+      {screen === "account" && <Account session={session} outbox={sync.status.outbox} onBack={() => setScreen("home")} onSignOut={async () => {
+        if (sync.status!.outbox > 0 && !window.confirm(t("v.account.unsentAsk"))) return;
+        try {
+          await api.post("/auth/logout", {}, session.token);
+        } catch {
+          // Offline: the phone is still cleared; the office can revoke it too.
+        }
+        await sync.engine?.destroy();
+        onEnd(false);
+      }} />}
     </div>
   );
 }
@@ -204,7 +258,7 @@ function Home({ session, state, status, unsent, rejected, onDismiss, onSync, toa
       </header>
       <div className={s.head}>
         <h1 className={s.title}>{t("v.home.title")}</h1>
-        <p className={s.sub}>{t(wards.length > 1 ? "v.home.wards" : "ward.label", { n: wards.map(n).join(", ") })}. {t("v.home.summary", { n: n(families.length), nothing: n(nothing) })}</p>
+        <p className={s.sub}>{t("v.home.summary", { wards: t(wards.length > 1 ? "v.home.wards" : "ward.label", { n: wards.map(n).join(", ") }), n: n(families.length), nothing: n(nothing) })}</p>
       </div>
       <div className={s.tiles}>
         <button type="button" className={`${s.tile} ${s.tilePrimary}`} onClick={() => onGo("register")}><Icon name="plus" size={26} />{t("v.home.register")}</button>
@@ -231,7 +285,7 @@ function Home({ session, state, status, unsent, rejected, onDismiss, onSync, toa
                   <div key={f.id} className={s.row}>
                     <span className={s.rowText}>
                       <span className={s.name}>{f.details.head}</span>
-                      <span className={s.meta}>{t("people", { n: n(f.details.size) })} · {f.details.tole}</span>
+                      <span className={s.meta}>{t("people", { n: n(f.details.size) })}{t("sep")}{f.details.tole}</span>
                     </span>
                     <span className={`${s.status} ${f.status === "nothing" && !notSent ? s.statusNothing : ""}`}>
                       <Firefly status={notSent ? "unlit" : f.status} size="s" />{notSent ? t("status.unsent") : t(STATUS_KEY[f.status])}
@@ -348,7 +402,7 @@ function Handover({ state, demo, onBack, onRedeem }: { state: State; demo: boole
       <div className={s.card}>
         <span className={s.sub}>{t("vol.ho.ask")}</span>
         <span className={s.cardName}>{family.details.head}</span>
-        <span className={s.meta}>{t("ward.label", { n: n(family.details.ward) })} · {family.details.tole}</span>
+        <span className={s.meta}>{t("ward.label", { n: n(family.details.ward) })}{t("sep")}{family.details.tole}</span>
         <ul className={s.items}>{(["food", "tarp", "hygiene"] as const).filter((k) => items[k] > 0).map((k) => <li key={k}>{n(items[k])} × {t(`item.${k}`)}</li>)}</ul>
         <Action block onClick={() => void onRedeem(token.code, family)}>{t("vol.ho.confirm")}</Action>
       </div>

@@ -28,3 +28,7 @@ export function seededRandom(seed: number): Random {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// Unpredictable randomness for codes a family relies on (tokens). Math.random
+// can be predicted from its past outputs; the Web Crypto generator cannot.
+export const secureRandom: Random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296;
