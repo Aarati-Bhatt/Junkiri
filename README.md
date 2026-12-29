@@ -4,7 +4,7 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status:** the design is done in Figma and the code has not started.
+> **Status (29 Dec 2026):** working in-browser demo. It has the volunteer phone, the office console, the public site and a `/demo/` presenter page, and the end-to-end demo check passes. There is no real server, SMS, login or encryption yet.
 > **All data in this repository is fictional.** Until logins and encryption exist, nobody should enter a real person's details.
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
@@ -99,7 +99,7 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 | PWA | vite-plugin-pwa (Workbox) | Opens with no internet once loaded |
 | Text | A small typed i18n in `packages/i18n` | English and Nepali, with fonts switching per language. No extra dependency |
 | Styling | CSS Modules and CSS variables generated from the Figma tokens | Bespoke design, no utility-kit look |
-| Motion | GSAP and Lenis, public site only | Scroll storytelling. Respects reduced motion |
+| Motion | CSS transitions and IntersectionObserver, public site only | Fireflies light up one by one, sections reveal on scroll. Turned off for reduced motion. No extra library |
 | Server | Node 24, Fastify | Small and fast |
 | Database | SQLite (laptop or ward hotspot), Postgres (hosted) | Same event log, two deployment modes |
 | Tests | Vitest, Playwright (including offline mode), fake-indexeddb | Proves the "works with no signal" claim |
@@ -117,6 +117,7 @@ npm run dev            # start the web host, then open:
 npm test               # unit tests (Vitest)
 npm run typecheck
 npm run build          # static build in apps/web/dist
+npm run test:demo      # drives Chrome through the whole demo story (dev server must be running)
 ```
 
 The hackathon demo runs entirely in the browser: no server, and fictional data only.
