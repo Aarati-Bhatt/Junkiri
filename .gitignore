@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.local
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-journal
+playwright-report/
+test-results/
+.DS_Store
+
+WORKLOG.md
+
+# Local PGlite database
+.data/
+.vercel
