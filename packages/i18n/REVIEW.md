@@ -18,6 +18,8 @@ The strings themselves live in the Figma variable collection **Language**, mode 
 | App: shared | `family.status.*`, `status.*`, `house.*`, `item.*`, `people`, `points`, `pts.*` | 2026-12-29 | Now in `src/ne.ts`. New: महिला घरमूली (woman-headed household) |
 | App: volunteer | `vol.*` | 2026-12-29 | Phone screens. Check that the tone is respectful and the words are short enough for 360 px |
 | App: office | `office.*` | 2026-12-29 | Office console, decisions and rounds |
+| App: volunteer v2 | `v.*` (enrol, PIN, home, sync status, register, hand over, account) | 2026-12-29 | Real phone app. Check the consent sentence (`v.reg.consent`) reads naturally and the PIN and sync words are short enough for 360 px |
+| App: palika console | `p.*`, `office.hist.duplicate.reopened` | 2026-12-29 | Office console: sign-in, setup, people and enrolment codes, decisions and missed reports. Check the role names (पालिका अधिकृत, वडा अधिकृत, साझेदार) and the error messages |
 | SMS | `sms.token`, `sms.item.*` | 2026-12-29 | Shortened to fit 2 SMS parts (134 characters) |
 | Demo page | `demo.*` | 2026-12-29 | |
 
