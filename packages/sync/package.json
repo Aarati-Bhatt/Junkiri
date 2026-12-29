@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "dexie": "4.4.7", "react": "19.3.1", "@junkiri/core": "0.0.0" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "dexie": "4.4.7",
+    "react": "19.3.1",
+    "@junkiri/core": "0.0.0"
+  },
+  "devDependencies": {
+    "@junkiri/api": "0.0.0"
+  }
 }
