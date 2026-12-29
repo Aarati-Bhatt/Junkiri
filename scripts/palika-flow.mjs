@@ -17,9 +17,10 @@ async function open(width, path) {
   page.on("dialog", (d) => void d.accept());
   await page.goto(`${base}${path}`, { waitUntil: "networkidle0" });
   const text = () => page.evaluate(() => document.body.innerText);
-  const waitText = (t, timeout = 10000) => page.waitForFunction((x) => document.body.innerText.includes(x), { timeout }, t).catch(() => { throw new Error(`text not found: "${t}"`); });
+  // Timed polling, not animation frames: Chrome pauses those in a background tab.
+  const waitText = (t, timeout = 10000) => page.waitForFunction((x) => document.body.innerText.includes(x), { timeout, polling: 250 }, t).catch(() => { throw new Error(`text not found: "${t}"`); });
   const click = async (t, sel = "button, a") => {
-    await page.waitForFunction((x, s) => [...document.querySelectorAll(s)].some((b) => b.innerText.trim().startsWith(x) && !b.disabled), { timeout: 10000 }, t, sel).catch(() => { throw new Error(`button not found: "${t}"`); });
+    await page.waitForFunction((x, s) => [...document.querySelectorAll(s)].some((b) => b.innerText.trim().startsWith(x) && !b.disabled), { timeout: 10000, polling: 250 }, t, sel).catch(() => { throw new Error(`button not found: "${t}"`); });
     await page.evaluate((x, s) => [...document.querySelectorAll(s)].find((b) => b.innerText.trim().startsWith(x) && !b.disabled).click(), t, sel);
   };
   const typeInto = async (label, value) => {
@@ -95,6 +96,24 @@ try {
   step("Next round: shortage shown first, tokens issued, SMS preview in both languages");
   await admin.shot("pf-3-round");
 
+  // Paper tokens: the family's part carries no name, and each print is recorded.
+  await admin.waitText("Print paper tokens");
+  const slips = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=slip_]")].map((el) => {
+    const parts = el.querySelectorAll("[class*=slipPart]");
+    return { stub: parts[0]?.textContent ?? "", family: parts[1]?.textContent ?? "" };
+  }));
+  if (!slips.length) throw new Error("no paper slips rendered");
+  const names = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=slipPart]:first-child strong")].map((x) => x.textContent));
+  if (slips.some((x, i) => !x.stub.includes(names[i]) || x.family.includes(names[i]))) throw new Error("a family part shows the name");
+  await admin.page.evaluate(() => { window.print = () => {}; });
+  await admin.click("Print paper tokens");
+  await new Promise((r) => setTimeout(r, 2500));
+  const login = await (await fetch(`${base}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "kamala@namuna-demo.example", password }) })).json();
+  const log = await (await fetch(`${base}/api/sync`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${login.token}` }, body: JSON.stringify({ cursor: 0, events: [] }) })).json();
+  const printed = log.events.filter((e) => e.type === "token.printed").length;
+  if (printed < slips.length) throw new Error(`printing recorded ${printed} of ${slips.length} slips`);
+  step(`Paper tokens: ${slips.length} slips, names only on the office stub, each print recorded`);
+
   // 5. The admin signs the phone out. Locked and never unlocked, it still wipes itself.
   await admin.click("People");
   await admin.waitText("Asha");
@@ -106,7 +125,20 @@ try {
   if (left.length) throw new Error(`phone still holds data: ${left}`);
   step("Revoked phone, still locked: wiped on next open, before the PIN pad");
 
-  // 6. A ward officer sees only their ward; a partner sees no family at all.
+  // 6. Two tabs of the console: signing out in one signs the other out too.
+  const tab2 = await admin.ctx.newPage();
+  await tab2.setViewport({ width: 1280, height: 900 });
+  await tab2.goto(`${base}/palika/`, { waitUntil: "networkidle0" });
+  await tab2.waitForFunction(() => document.body.innerText.includes("Today"), { timeout: 10000, polling: 250 });
+  await admin.page.bringToFront();
+  await admin.click("Sign out");
+  await admin.waitText("Sign in");
+  await tab2.bringToFront();
+  await tab2.waitForFunction(() => document.body.innerText.includes("Sign in") && !document.body.innerText.includes("Next round"), { timeout: 10000, polling: 250 })
+    .catch(() => { throw new Error("the second tab stayed signed in"); });
+  step("Two tabs: signing out in one clears the other");
+
+  // 7. A ward officer sees only their ward; a partner sees no family at all.
   const gita = await open(1280, "/palika/");
   await signIn(gita, "gita@namuna-demo.example");
   await gita.waitText("Ward 4");
