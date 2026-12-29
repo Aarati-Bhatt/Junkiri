@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeFamilies, makeEvent, namuna, packageFor, parseToken, ulid,
   type Actor, type EventType, type FamilyDetails, type FamilyView, type HouseDamage, type JunkiriEvent, type Payloads, type State,
@@ -26,37 +26,58 @@ function Root() {
   const [signedOut, setSignedOut] = useState(false);
   const account = session ? accountKey(session) : "";
 
+  // Sign-out can arrive twice (this tab, then a broadcast or storage event from
+  // another). The screen always resets; only the first call sets the message.
+  const ended = useRef(false);
   const end = useCallback((byServer: boolean) => {
-    // Can be reached twice (this tab and a broadcast from another); only the first counts.
-    if (!loadSession("volunteer")) return;
+    const first = !ended.current;
+    ended.current = true;
     if (session) clearPin(accountKey(session));
     clearSession("volunteer");
     setSession(null);
     setUnlocked(false);
-    setSignedOut(byServer);
+    if (first) setSignedOut(byServer);
   }, [session]);
 
-  // A lost phone may never be unlocked again. Ask the server first: if this phone
-  // was revoked, wipe it before anyone sees the PIN pad.
+  // Another tab signed out, even while this one sits on the PIN pad with no engine.
   useEffect(() => {
-    if (!session || !navigator.onLine) return;
+    const on = (e: StorageEvent) => { if (e.key === "junkiri.session.volunteer" && e.newValue === null) end(true); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, [end]);
+
+  // A lost phone may never be unlocked again. Ask the server first (on open, and
+  // whenever signal returns): if this phone was revoked, wipe it before anyone
+  // sees the PIN pad.
+  useEffect(() => {
+    if (!session) return;
     let alive = true;
-    api.get("/me", session.token).catch(async (e) => {
-      if (alive && e instanceof ApiError && e.status === 401) {
-        await wipeAccount(accountKey(session));
-        end(true);
-      }
-    });
-    return () => { alive = false; };
+    const check = () => {
+      if (!navigator.onLine) return;
+      api.get("/me", session.token).catch(async (e) => {
+        if (alive && e instanceof ApiError && e.status === 401) {
+          await wipeAccount(accountKey(session));
+          end(true);
+        }
+      });
+    };
+    check();
+    window.addEventListener("online", check);
+    return () => { alive = false; window.removeEventListener("online", check); };
   }, [session, end]);
 
   const reset = async () => {
     if (!session || !window.confirm(t("v.pin.resetAsk"))) return;
+    try {
+      await api.post("/auth/logout", {}, session.token);
+    } catch {
+      // Offline: the phone is still cleared; the office can sign it out too.
+    }
     await wipeAccount(accountKey(session));
     end(false);
   };
 
-  if (!session) return <Enrol signedOut={signedOut} onDone={(next) => { saveSession("volunteer", next); setSession(next); setUnlocked(false); }} />;
+  if (!session) return <Enrol signedOut={signedOut} onDone={(next) => { saveSession("volunteer", next); ended.current = false; setSignedOut(false); setSession(next); setUnlocked(false); }} />;
   if (!hasPin(account)) return <PinSetup account={account} onDone={() => setUnlocked(true)} />;
   if (!unlocked) return <PinUnlock account={account} onDone={() => setUnlocked(true)} onReset={() => void reset()} />;
   return <Main session={session} onEnd={end} />;
