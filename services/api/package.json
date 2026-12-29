@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/app.ts"
+    ".": "./src/app.ts",
+    "./db": "./src/db.ts",
+    "./migrations": "./src/migrations.ts"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
