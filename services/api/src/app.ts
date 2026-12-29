@@ -87,6 +87,9 @@ export function createApp(db: Db, config: Config = {}) {
     return token;
   }
 
+  // A minute early, so the browser ends the session before the server refuses it.
+  const webExpiry = () => new Date(Date.now() + WEB_SESSION_HOURS * 3_600_000 - 60_000).toISOString();
+
   async function me(palikaId: string, userId: string) {
     const [u] = await db.query<{ id: string; role: string; display_name: string; org_name: string; wards: number[]; email: string | null }>(
       "select id, role, display_name, org_name, wards, email from users where id = $1", [userId]);
@@ -138,7 +141,7 @@ export function createApp(db: Db, config: Config = {}) {
       await q.query("insert into users (id, palika_id, role, display_name, email, password_hash) values ($1, $2, 'palika_admin', $3, $4, $5)", [userId, palikaId, a.name!.trim(), email, hash]);
       return createSession(q, userId, "web", null);
     });
-    return c.json({ token, ...(await me(palikaId, userId)) }, 201);
+    return c.json({ token, expiresAt: webExpiry(), ...(await me(palikaId, userId)) }, 201);
   });
 
   app.post("/auth/login", async (c) => {
@@ -150,7 +153,7 @@ export function createApp(db: Db, config: Config = {}) {
     const ok = u && u.active && u.role !== "volunteer" && (await verifyPassword(b?.password ?? "", u.password_hash));
     if (!ok) return bad(c, 401, "Email or password is wrong");
     const token = await createSession(db, u.id, "web", null);
-    return c.json({ token, ...(await me(u.palika_id, u.id)) });
+    return c.json({ token, expiresAt: webExpiry(), ...(await me(u.palika_id, u.id)) });
   });
 
   app.post("/enrol", async (c) => {
@@ -274,7 +277,8 @@ export function createApp(db: Db, config: Config = {}) {
         const b = await familyWard(String(p.b));
         return a !== null && a === b ? a : null;
       }
-      case "token.followed_up": {
+      case "token.followed_up":
+      case "token.printed": {
         const [r] = await q.query<{ family: string }>("select payload->>'familyId' as family from events where palika_id = $1 and type = 'token.issued' and payload->>'code' = $2", [palikaId, String(p.code)]);
         return r ? familyWard(r.family) : null;
       }
@@ -348,7 +352,7 @@ export function createApp(db: Db, config: Config = {}) {
 
     // Down-sync, scoped by role. Partners never receive family events.
     const scope =
-      s.role === "partner_coordinator" ? "and type = 'stock.received'"
+      s.role === "partner_coordinator" ? "and type = 'stock.received' and actor->>'orgId' = $4"
       : s.role === "volunteer" ? "and ward_id = any($4::int[]) and type not like 'missed.%'"
       : s.role === "ward_officer" ? "and (ward_id = any($4::int[]) or ward_id is null)"
       : "";
@@ -356,7 +360,7 @@ export function createApp(db: Db, config: Config = {}) {
     // after this point gets a higher seq and arrives on the next pull.
     const [top] = await db.query<{ seq: number }>("select coalesce(max(seq), 0)::int as seq from events where palika_id = $1", [s.palikaId]);
     const params: unknown[] = [s.palikaId, cursor, top!.seq];
-    if (s.wards && scope.includes("$4")) params.push(s.wards);
+    if (scope.includes("$4")) params.push(s.role === "partner_coordinator" ? s.orgName : s.wards);
     const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 and seq > $2 and seq <= $3 ${scope} order by seq limit ${PULL_LIMIT + 1}`, params);
     const more = rows.length > PULL_LIMIT;
     const events = rows.slice(0, PULL_LIMIT).map(toEvent).map((e) => (s.role === "volunteer" ? forVolunteer(e, s.userId) : e));
@@ -401,8 +405,14 @@ export function createApp(db: Db, config: Config = {}) {
     const parsed = parseIncoming(candidate);
     if (!parsed.ok || Number(b?.ward) > p.wards) return bad(c, 400, "Choose a ward and write the family head's name");
     const actor: Actor = { userId: "public", displayName: "Public form", role: "system", orgId: null, deviceId: "public" };
-    await db.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb)",
-      [candidate.id, id, candidate.type, candidate.wardId, JSON.stringify(actor), candidate.occurredAt, JSON.stringify(parsed.event.payload)]);
+    // Same lock as /sync: every write to a palika's log takes it, so seq order
+    // equals commit order and a pull never skips an event.
+    await db.tx(async (q) => {
+      await q.query("select pg_advisory_xact_lock(hashtext($1))", [id]);
+      await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb)",
+        [candidate.id, id, candidate.type, candidate.wardId, JSON.stringify(actor), candidate.occurredAt, JSON.stringify(parsed.event.payload)]);
+    });
+    publicCache.delete(id);
     // No echo of what was sent.
     return c.json({ ok: true }, 201);
   });

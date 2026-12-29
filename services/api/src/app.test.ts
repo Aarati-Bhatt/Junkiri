@@ -199,12 +199,26 @@ describe("sync", () => {
     expect(r.json.rejected).toEqual([{ id: again.id, reason: "family id already registered" }, { id: ghost.id, reason: "unknown family" }]);
   });
 
+  it("a ward officer receives their own ward and ward-less events only", async () => {
+    await addPerson({ role: "ward_officer", name: "Ward 2 officer", email: "ward2@test.np", password: "long-password-1", wards: [2] });
+    const officer = await login("ward2@test.np");
+    const events: JunkiriEvent[] = (await sync(officer)).json.events;
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((e) => e.wardId === 2 || e.wardId === null)).toBe(true);
+    const families = events.filter((e) => e.type === "family.registered");
+    expect(families.length).toBeGreaterThan(0);
+    expect(families.every((e) => e.type === "family.registered" && e.payload.details.ward === 2)).toBe(true);
+  });
+
   it("partners never receive family events", async () => {
     await addPerson({ role: "partner_coordinator", name: "Ramesh", email: "ramesh@test.np", password: "long-password-1", org: "Red Cross" });
     const partner = await login("ramesh@test.np");
+    const mine = ev("stock.received", null, { items: { food: 5, tarp: 0, hygiene: 0 }, source: "Red Cross" });
+    expect((await sync(partner, [mine])).json.rejected).toEqual([]);
+    expect((await sync(admin, [ev("stock.received", null, { items: { food: 9, tarp: 0, hygiene: 0 }, source: "Palika store" })])).json.rejected).toEqual([]);
     const pulled = await sync(partner);
-    expect(pulled.json.events.length).toBeGreaterThan(0);
-    expect(pulled.json.events.every((e: JunkiriEvent) => e.type === "stock.received")).toBe(true);
+    // Only their own organisation's entries; palika-wide totals come from the public aggregates.
+    expect(pulled.json.events.map((e: JunkiriEvent) => e.id)).toEqual([mine.id]);
     const r = await sync(partner, [ev("family.registered", 4, { familyId: "fam-p", details: namuna.detailsFrom(namuna.LIVE_DEMO.sarita) })]);
     expect(r.json.rejected).toHaveLength(1);
   });
