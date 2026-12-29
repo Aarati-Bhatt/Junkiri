@@ -1,0 +1,28 @@
+# Nepali strings waiting for review
+
+A fluent Nepali speaker must check each string below before it counts as final. When a group is approved, delete its row and write the reviewer's name and the date in the sign-off log at the bottom.
+
+The strings themselves live in the Figma variable collection **Language**, mode **नेपाली**. They move to `src/locales/ne/*.json` when the code starts.
+
+| Area | Keys | Added | Notes |
+|---|---|---|---|
+| Navigation | `nav/*` | 2026-12-29 | समस्या, चलाएर हेर्नुहोस्, कसलाई पहिले, सार्वजनिक गणना, एप खोल्नुहोस् |
+| Hero | `hero/*` | 2026-12-29 | Headline "एउटै सूची। हरेक परिवार। कोही नछुटोस्।" |
+| Relief night | `round/*` | 2026-12-29 | "परिवारले राहत पाए, कुल ३७ मध्ये" reads awkwardly. Suggest a better order |
+| The problem | `ch1/*`, `list/*` | 2026-12-29 | Uses "सन् २०२१" (AD year). Decide whether to use BS 2078 instead |
+| Try it | `ch2/*`, `promise/signal`, `promise/people`, `signal/body`, `people/body` | 2026-12-29 | |
+| Who goes first | `ch3/*`, `need/*`, `builder/*`, `promise/first` | 2026-12-29 | Check the need labels, especially गर्भवती वा सुत्केरी |
+| Public count | `ch4/*`, `promise/public`, `promise/quiet`, `quiet/body`, `count/stamp` | 2026-12-29 | "ले पाए" as a standalone label may need rewording |
+| Closing and footer | `end/*`, `foot/*` | 2026-12-29 | Team name written as "टिम नीति". Confirm the spelling |
+| Family labels (Figma component) | Status lines on the Family component | 2026-12-29 | राहत पाइसक्यो, टोकन पठाइयो, लिन बाँकी, … |
+| App: shared | `family.status.*`, `status.*`, `house.*`, `item.*`, `people`, `points`, `pts.*` | 2026-12-29 | Now in `src/ne.ts`. New: महिला घरमूली (woman-headed household) |
+| App: volunteer | `vol.*` | 2026-12-29 | Phone screens. Check that the tone is respectful and the words are short enough for 360 px |
+| App: office | `office.*` | 2026-12-29 | Office console, decisions and rounds |
+| SMS | `sms.token`, `sms.item.*` | 2026-12-29 | Shortened to fit 2 SMS parts (134 characters) |
+| Demo page | `demo.*` | 2026-12-29 | |
+
+## Sign-off log
+
+| Date | Reviewer | Keys approved |
+|---|---|---|
+| | | |
