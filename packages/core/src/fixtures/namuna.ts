@@ -45,56 +45,57 @@ const s = (key: string, ward: number, head: string, tole: string, phone: string 
   ({ key, ward, head, tole, phone, size, house, needs, fate, unconfirmed });
 
 const SPECS: Spec[] = [
-  s("w1a", 1, "Dhan Maya Chaudhary", "Pipal Tole", "98000 00101", 5, "damaged", ["child"], "R"),
+  s("w1a", 1, "Dhan Maya Chaudhary", "Pipal Tole", "90000 00101", 5, "damaged", ["child"], "R"),
   s("w1b", 1, "Ram Bahadur Saud", "Pipal Tole", null, 4, "destroyed", ["displaced"], "R"),
-  s("w1c", 1, "Kalpana Rana", "Simal Tole", "98000 00103", 6, "damaged", ["women", "child"], "R"),
-  s("w1d", 1, "Hari Prasad Bhatt", "Simal Tole", "98000 00104", 3, "damaged", ["elderly"], "R"),
-  s("w1e", 1, "Sita Devi Joshi", "Pipal Tole", "98000 00105", 4, "destroyed", ["women"], "R"),
+  s("w1c", 1, "Kalpana Rana", "Simal Tole", "90000 00103", 6, "damaged", ["women", "child"], "R"),
+  s("w1d", 1, "Hari Prasad Bhatt", "Simal Tole", "90000 00104", 3, "damaged", ["elderly"], "R"),
+  s("w1e", 1, "Sita Devi Joshi", "Pipal Tole", "90000 00105", 4, "destroyed", ["women"], "R"),
   s("w1f", 1, "Gopal Kathariya", "Simal Tole", null, 5, "damaged", ["elderly"], "N"),
-  s("w1g", 1, "Laxmi Dagaura", "Pipal Tole", "98000 00107", 4, "damaged", ["women", "child"], "N"),
+  s("w1g", 1, "Laxmi Dagaura", "Pipal Tole", "90000 00107", 4, "damaged", ["women", "child"], "N"),
 
-  s("w2a", 2, "Bhim Bahadur Bohara", "Bazaar Tole", "98000 00108", 5, "destroyed", ["food"], "R"),
-  s("w2b", 2, "Parbati Chaudhary", "Khola Tole", "98000 00109", 4, "damaged", ["women"], "R"),
+  s("w2a", 2, "Bhim Bahadur Bohara", "Bazaar Tole", "90000 00108", 5, "destroyed", ["food"], "R"),
+  s("w2b", 2, "Parbati Chaudhary", "Khola Tole", "90000 00109", 4, "damaged", ["women"], "R"),
   s("w2c", 2, "Krishna Rana", "Khola Tole", null, 6, "damaged", ["child"], "R"),
-  s("w2d", 2, "Nirmala Saud", "Bazaar Tole", "98000 00111", 3, "damaged", ["elderly"], "R"),
-  s("w2e", 2, "Gauri Shankar Joshi", "Bazaar Tole", "98000 00112", 5, "damaged", ["food"], "T"),
-  s("w2f", 2, "Kunti Devi Saud", "Khola Tole", "98000 00113", 5, "destroyed", ["displaced", "elderly", "women"], "N"),
+  s("w2d", 2, "Nirmala Saud", "Bazaar Tole", "90000 00111", 3, "damaged", ["elderly"], "R"),
+  s("w2e", 2, "Gauri Shankar Joshi", "Bazaar Tole", "90000 00112", 5, "damaged", ["food"], "T"),
+  s("w2f", 2, "Kunti Devi Saud", "Khola Tole", "90000 00113", 5, "destroyed", ["displaced", "elderly", "women"], "N"),
   s("w2g", 2, "Shiva Raj Dagaura", "Bazaar Tole", null, 6, "damaged", ["food", "child"], "N"),
-  s("w2h", 2, "Ganesh Kathariya", "Khola Tole", "98000 00116", 3, "damaged", [], "N", true),
+  s("w2h", 2, "Ganesh Kathariya", "Khola Tole", "90000 00116", 3, "damaged", [], "N", true),
 
-  s("w3a", 3, "Mina Kumari Rana", "Nadi Tole", "98000 00117", 4, "damaged", ["women"], "R"),
-  s("w3b", 3, "Tek Bahadur Ayer", "Nadi Tole", "98000 00118", 5, "destroyed", ["food"], "R"),
-  s("w3c", 3, "Dhan Bahadur BK", "Nadi Tole", "98000 00119", 4, "damaged", ["child"], "T"),
-  s("w3d", 3, "Bishnu Prasad Chaudhary", "Kulo Tole", "98000 00115", 6, "destroyed", ["food", "child"], "N"),
-  s("w3e", 3, "Bhagirathi Ojha", "Kulo Tole", "98000 00121", 4, "destroyed", ["elderly", "disabled"], "N"),
+  s("w3a", 3, "Mina Kumari Rana", "Nadi Tole", "90000 00117", 4, "damaged", ["women"], "R"),
+  s("w3b", 3, "Tek Bahadur Ayer", "Nadi Tole", "90000 00118", 5, "destroyed", ["food"], "R"),
+  s("w3c", 3, "Dhan Bahadur BK", "Nadi Tole", "90000 00119", 4, "damaged", ["child"], "T"),
+  s("w3d", 3, "Bishnu Prasad Chaudhary", "Kulo Tole", "90000 00115", 6, "destroyed", ["food", "child"], "N"),
+  s("w3e", 3, "Bhagirathi Ojha", "Kulo Tole", "90000 00121", 4, "destroyed", ["elderly", "disabled"], "N"),
   s("w3f", 3, "Kamal Bahadur Kunwar", "Nadi Tole", null, 5, "damaged", ["food"], "N"),
-  s("w3g", 3, "Durga Devi Bhatta", "Kulo Tole", "98000 00123", 2, "damaged", ["elderly", "women"], "N"),
+  s("w3g", 3, "Durga Devi Bhatta", "Kulo Tole", "90000 00123", 2, "damaged", ["elderly", "women"], "N"),
   // Registered again later by another volunteer: a possible duplicate of w3d.
-  s("w3dup", 3, "Vishnu Pd. Chaudhari", "Kulo Tol", "98000 00115", 6, "destroyed", ["food"], "N", true),
+  s("w3dup", 3, "Vishnu Pd. Chaudhari", "Kulo Tol", "90000 00115", 6, "destroyed", ["food"], "N", true),
 
-  s("w4a", 4, "Dhauli Devi Luhar", "Ghat Tole", "98000 00124", 7, "destroyed", ["displaced", "food", "disabled", "child", "elderly"], "N"),
-  s("w4b", 4, "Chandra Kala Rana", "Diyara Tole", "98000 00125", 6, "destroyed", ["displaced", "food", "child", "pregnant"], "N"),
-  s("w4c", 4, "Moti Rana", "Ghat Tole", "98000 00126", 5, "damaged", ["food", "child"], "N"),
+  s("w4a", 4, "Dhauli Devi Luhar", "Ghat Tole", "90000 00124", 7, "destroyed", ["displaced", "food", "disabled", "child", "elderly"], "N"),
+  s("w4b", 4, "Chandra Kala Rana", "Diyara Tole", "90000 00125", 6, "destroyed", ["displaced", "food", "child", "pregnant"], "N"),
+  s("w4c", 4, "Moti Rana", "Ghat Tole", "90000 00126", 5, "damaged", ["food", "child"], "N"),
   s("w4d", 4, "Birbal Chaudhary", "Ghat Tole", null, 4, "none", ["food", "elderly"], "N"),
-  s("w4e", 4, "Radhika Sarki", "Ghat Tole", "98000 00128", 7, "destroyed", ["displaced", "child"], "N"),
-  s("w4f", 4, "Phul Maya Dagaura", "Diyara Tole", "98000 00129", 3, "destroyed", ["women", "elderly"], "N"),
-  s("w4g", 4, "Jagat Bahadur Kami", "Diyara Tole", "98000 00130", 6, "destroyed", ["displaced", "disabled"], "N"),
-  s("w4h", 4, "Santa Kumari Chaudhary", "Ghat Tole", "98000 00131", 4, "damaged", ["pregnant", "child"], "N", true),
+  s("w4e", 4, "Radhika Sarki", "Ghat Tole", "90000 00128", 7, "destroyed", ["displaced", "child"], "N"),
+  s("w4f", 4, "Phul Maya Dagaura", "Diyara Tole", "90000 00129", 3, "destroyed", ["women", "elderly"], "N"),
+  s("w4g", 4, "Jagat Bahadur Kami", "Diyara Tole", "90000 00130", 6, "destroyed", ["displaced", "disabled"], "N"),
+  s("w4h", 4, "Santa Kumari Chaudhary", "Ghat Tole", "90000 00131", 4, "damaged", ["pregnant", "child"], "N", true),
 
-  s("w5a", 5, "Pushpa Rawal", "Bandh Tole", "98000 00132", 4, "damaged", ["women"], "R"),
-  s("w5b", 5, "Lal Bahadur Thapa", "Ban Tole", "98000 00133", 5, "destroyed", ["food"], "R"),
+  s("w5a", 5, "Pushpa Rawal", "Bandh Tole", "90000 00132", 4, "damaged", ["women"], "R"),
+  s("w5b", 5, "Lal Bahadur Thapa", "Ban Tole", "90000 00133", 5, "destroyed", ["food"], "R"),
   s("w5c", 5, "Janaki Chaudhary", "Bandh Tole", null, 3, "damaged", ["elderly"], "R"),
-  s("w5d", 5, "Prem Bahadur Air", "Ban Tole", "98000 00135", 6, "damaged", ["child"], "T"),
-  s("w5e", 5, "Bhawani Joshi", "Bandh Tole", "98000 00136", 3, "damaged", ["elderly"], "N"),
-  s("w5f", 5, "Ratna Kumari Bam", "Ban Tole", "98000 00137", 5, "destroyed", ["food", "women"], "N", true),
+  s("w5d", 5, "Prem Bahadur Air", "Ban Tole", "90000 00135", 6, "damaged", ["child"], "T"),
+  s("w5e", 5, "Bhawani Joshi", "Bandh Tole", "90000 00136", 3, "damaged", ["elderly"], "N"),
+  s("w5f", 5, "Ratna Kumari Bam", "Ban Tole", "90000 00137", 5, "destroyed", ["food", "women"], "N", true),
 ];
 
-const REMOVED: Spec = s("w2x", 2, "Dhan Singh Bista", "Bazaar Tole", "98000 00138", 4, "damaged", [], "N");
+const REMOVED: Spec = s("w2x", 2, "Dhan Singh Bista", "Bazaar Tole", "90000 00138", 4, "damaged", [], "N");
 
 // Registered live during the demo, offline, by two volunteers: one family.
+// Phone numbers start with 900, which is never a real Nepali mobile prefix (96, 97, 98).
 export const LIVE_DEMO = {
-  sarita: { head: "Bishnu Kumari Chaudhary", phone: "98000 00199", ward: 4, tole: "Ghat Tole", size: 6, house: "destroyed" as HouseDamage, needs: ["child"] as Need[] },
-  dipak: { head: "Bisnu K. Chaudhari", phone: "98000 00199", ward: 4, tole: "Ghat Tol", size: 6, house: "destroyed" as HouseDamage, needs: ["child"] as Need[] },
+  sarita: { head: "Bishnu Kumari Chaudhary", phone: "90000 00199", ward: 4, tole: "Ghat Tole", size: 6, house: "destroyed" as HouseDamage, needs: ["child"] as Need[] },
+  dipak: { head: "Bisnu K. Chaudhari", phone: "90000 00199", ward: 4, tole: "Ghat Tol", size: 6, house: "destroyed" as HouseDamage, needs: ["child"] as Need[] },
 };
 
 export function detailsFrom(x: { head: string; phone: string | null; ward: number; tole: string; size: number; house: HouseDamage; needs: readonly Need[] }): FamilyDetails {

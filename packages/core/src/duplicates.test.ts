@@ -24,8 +24,8 @@ describe("name normalisation", () => {
   });
 
   it("normalises phones and toles", () => {
-    expect(normalisePhone("+977 980-0000199")).toBe("9800000199");
-    expect(normalisePhone("98000 00199")).toBe("9800000199");
+    expect(normalisePhone("+977 900-0000199")).toBe("9000000199");
+    expect(normalisePhone("90000 00199")).toBe("9000000199");
     expect(normalisePhone("")).toBeNull();
     expect(normaliseTole("Ghat Tol")).toBe(normaliseTole("Ghat Tole"));
   });
@@ -33,8 +33,8 @@ describe("name normalisation", () => {
 
 describe("possible duplicates", () => {
   it("flags two volunteers registering the same family with different spellings", () => {
-    const a = family("Bishnu Kumari Chaudhary", { phone: "98000 00199" });
-    const b = family("Bisnu K. Chaudhari", { phone: "98000 00199", tole: "Ghat Tol" });
+    const a = family("Bishnu Kumari Chaudhary", { phone: "90000 00199" });
+    const b = family("Bisnu K. Chaudhari", { phone: "90000 00199", tole: "Ghat Tol" });
     const match = compareFamilies(a, b);
     expect(match?.reasons).toEqual(expect.arrayContaining(["same_phone", "same_ward", "same_tole", "similar_name"]));
   });
