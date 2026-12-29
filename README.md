@@ -113,11 +113,10 @@ npm run dev            # start the web host, then open:
                        #   /            public site
                        #   /volunteer/  volunteer phone (add ?device=sarita)
                        #   /office/     office console
-                       #   /demo/       two phones and the office side by side
 npm test               # unit tests (Vitest)
 npm run typecheck
 npm run build          # static build in apps/web/dist
-npm run test:demo      # drives Chrome through the whole demo story (dev server must be running)
+npm run test:volunteer -- <demo password>   # drives Chrome through the volunteer app (needs npm run dev and the demo seed)
 ```
 
 The hackathon demo runs entirely in the browser: no server, and fictional data only.
