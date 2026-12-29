@@ -1,0 +1,20 @@
+{
+  "name": "@junkiri/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "migrate": "tsx src/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@hono/node-server": "2.2.0",
+    "@junkiri/core": "0.0.0",
+    "@neondatabase/serverless": "1.2.2",
+    "hono": "5.0.6"
+  }
+}
