@@ -45,6 +45,7 @@
 .gateForm { width: 100%; max-width: 420px; display: grid; gap: 20px; justify-items: stretch; }
 .gateForm > .textBtn { justify-self: start; }
 .gateTitle { composes: title; margin-bottom: 8px; }
+.gateMark { justify-self: start; margin: 0 0 -8px -12px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 /* Today */

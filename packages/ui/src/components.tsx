@@ -1,5 +1,6 @@
 import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { translate, formatNumber } from "@junkiri/i18n";
+import { Mark } from "./Mark";
 import s from "./ui.module.css";
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
@@ -68,7 +69,7 @@ export function Family({ status, ward, size, delayMs, style }: { status: keyof t
 export function Wordmark({ href }: { href?: string }) {
   const body = (
     <>
-      <Firefly status="received" size="s" />
+      <Mark size={40} className={s.wordmarkMark} />
       <span className={s.wordmarkNe}>जुनकिरी</span>
       <span className={s.wordmarkEn}>Junkiri</span>
     </>

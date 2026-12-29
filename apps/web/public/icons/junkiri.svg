@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 32 124 124">
+  <!-- The Junkiri mark. Static copy of packages/ui/src/Mark.tsx at its resting light, for favicons and print. Colours are the Night theme tokens. -->
+  <defs>
+    <filter id="g" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="c" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <clipPath id="a"><ellipse cx="0" cy="0" rx="31" ry="14.5"/></clipPath>
+  </defs>
+  <rect x="40" y="32" width="124" height="124" fill="#0c1510"/>
+  <ellipse cx="70" cy="113" rx="22" ry="14" transform="rotate(-42 70 113)" fill="#e6f05a" opacity=".4" filter="url(#g)"/>
+  <g fill="none" stroke="#46604f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 71C133 58 140 52 149 48" stroke-width="1.6"/>
+    <path d="M132 73C140 64 148 59 158 56" stroke-width="1.6"/>
+    <path d="M106 88c-4 6-8 11-9 17-1 7-1 13-3 19l-6 7"/><path d="M109 91c-3 6-6 11-7 17l-4 16"/><path d="M113 93c3 5 5 10 5 15-1 6-3 11-5 16"/><path d="M117 91c2 3 4 5 5 7 2 1 4 2 5 4l2 8"/>
+  </g>
+  <g transform="rotate(37 81 63)">
+    <ellipse cx="81" cy="63" rx="33" ry="11.5" fill="#f3eedf" opacity=".86"/>
+    <path d="M112 63Q86 60 52 62M109 65Q90 69 64 70M106 61Q89 56 70 54" fill="none" stroke="#66806f" stroke-width=".7" stroke-linecap="round" opacity=".45"/>
+  </g>
+  <g transform="rotate(15 78 75)">
+    <ellipse cx="78" cy="75" rx="30" ry="9.5" fill="#f3eedf" opacity=".86"/>
+    <path d="M107 75Q80 72 50 75M104 77Q84 81 62 81" fill="none" stroke="#66806f" stroke-width=".7" stroke-linecap="round" opacity=".45"/>
+  </g>
+  <g transform="translate(84 102) rotate(-42)">
+    <g clip-path="url(#a)">
+      <rect x="-31" y="-15" width="62" height="30" fill="#18271e"/>
+      <rect x="-31" y="-15" width="26" height="30" fill="#e6f05a"/>
+      <ellipse cx="-21" cy="1" rx="9" ry="7" fill="#f7f9c4" opacity=".8" filter="url(#c)"/>
+    </g>
+    <path d="M-17-12q3 12 0 24M-5-14q3 14 0 28M7-14.5q3 14.5 0 29" fill="none" stroke="#18271e" stroke-width="1.2" opacity=".6"/>
+    <ellipse cx="0" cy="0" rx="31" ry="14.5" fill="none" stroke="#304838"/>
+  </g>
+  <ellipse cx="108" cy="81" rx="14" ry="9.5" transform="rotate(-22 108 81)" fill="#18271e" stroke="#304838"/>
+  <ellipse cx="123" cy="77" rx="9" ry="8.5" fill="#18271e" stroke="#304838"/>
+  <path d="M117 72q5-4 11-2" fill="none" stroke="#304838" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>
+  <ellipse cx="127.5" cy="78" rx="2.8" ry="4" transform="rotate(-10 127.5 78)" fill="#f3eedf"/>
+</svg>

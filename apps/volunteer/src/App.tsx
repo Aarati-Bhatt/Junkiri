@@ -5,7 +5,7 @@ import {
 } from "@junkiri/core";
 import { I18nProvider, useI18n } from "@junkiri/i18n";
 import { accountKey, api, ApiError, clearSession, loadSession, OfflineError, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
-import { Action, Choice, Field, Firefly, Icon, Stepper, Wordmark } from "@junkiri/ui";
+import { Action, Choice, Field, Firefly, Icon, Mark, Stepper, Wordmark } from "@junkiri/ui";
 import { checkPin, clearPin, hasPin, lockedFor, pinSupported, setPin } from "./pin";
 import s from "./volunteer.module.css";
 
@@ -110,6 +110,7 @@ function Enrol({ onDone, signedOut }: { onDone: (s: Session) => void; signedOut:
         <button type="button" className={s.iconBtn} onClick={toggle}>{t("lang.switch")}</button>
       </header>
       <form className={s.center} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Mark size={88} flutter className={s.enrolMark} />
         <h1 className={s.title}>{t("v.enrol.title")}</h1>
         <Field label={t("v.enrol.code")} hint={t("v.enrol.hint")} error={error ?? undefined} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
           autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false} className={s.codeInput} placeholder="ABCD-EFGH" />

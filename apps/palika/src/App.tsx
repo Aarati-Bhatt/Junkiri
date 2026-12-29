@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { can, decisionQueue, makeEvent, type Actor, type JunkiriEvent } from "@junkiri/core";
 import { I18nProvider, useI18n, type MessageKey } from "@junkiri/i18n";
 import { accountKey, api, ApiError, clearSession, loadSession, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
-import { Action, Field, Icon, Wordmark } from "@junkiri/ui";
+import { Action, Field, Icon, Mark, Wordmark } from "@junkiri/ui";
 import { errorKey, type Ctx, type Tab } from "./context";
 import { Decisions } from "./Decisions";
 import { Families } from "./Families";
@@ -138,6 +138,7 @@ function SignIn({ ended, onIn, onSetup }: { ended: boolean; onIn: (s: Session) =
   };
   return (
     <form className={s.gateForm} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <Mark size={88} flutter className={s.gateMark} />
       <h1 className={s.gateTitle}>{t("p.signin.title")}</h1>
       <Field label={t("p.signin.email")} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
       <Field label={t("p.signin.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

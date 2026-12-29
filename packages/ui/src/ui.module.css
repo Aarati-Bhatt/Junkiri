@@ -51,7 +51,9 @@
 .noteNothing { color: var(--color-status-nothing); }
 
 .wordmark { display: inline-flex; align-items: center; gap: var(--space-12); color: var(--color-text-primary); text-decoration: none; }
-.wordmarkNe { font-family: "Rozha One", serif; font-size: 28px; line-height: 1.2; }
+.wordmarkMark { margin: calc(var(--space-8) * -1) calc(var(--space-4) * -1) calc(var(--space-8) * -1) calc(var(--space-8) * -1); }
+/* The word, not the drawing, gives the wordmark its baseline, so it lines up with text beside it. */
+.wordmarkNe { align-self: baseline; font-family: "Rozha One", serif; font-size: 28px; line-height: 1.2; }
 .wordmarkEn { font-size: 13px; color: var(--color-text-muted); }
 
 /* App controls: square, large touch targets, no motion. */

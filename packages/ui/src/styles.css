@@ -49,6 +49,15 @@
   --color-status-token: var(--lichen-400);
   --color-status-nothing: var(--ember-500);
   --color-decor-trunk: var(--forest-800);
+  /* The Junkiri mark (the firefly illustration). The lantern is always lit firefly yellow. */
+  --mark-body: var(--forest-800);
+  --mark-edge: var(--forest-600);
+  --mark-limb: var(--forest-500);
+  --mark-wing: var(--paper-100);
+  --mark-vein: var(--forest-400);
+  --mark-eye: var(--paper-100);
+  --mark-lantern: var(--firefly-500);
+  --mark-lantern-core: var(--firefly-200);
   color-scheme: dark;
 }
 
@@ -68,6 +77,14 @@
   --color-status-token: var(--lichen-600);
   --color-status-nothing: var(--ember-700);
   --color-decor-trunk: var(--paper-200);
+  --mark-body: var(--forest-900);
+  --mark-edge: var(--forest-700);
+  --mark-limb: var(--forest-600);
+  --mark-wing: var(--forest-200);
+  --mark-vein: var(--forest-500);
+  --mark-eye: var(--paper-100);
+  --mark-lantern: var(--firefly-500);
+  --mark-lantern-core: var(--firefly-200);
   --glow: 0 0 0 3px rgb(133 142 20 / 0.18);
   --glow-large: 0 0 0 4px rgb(133 142 20 / 0.2);
   color-scheme: light;

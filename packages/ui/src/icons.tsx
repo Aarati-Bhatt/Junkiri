@@ -15,6 +15,10 @@ const PATHS = {
   minus: "M5 12h14",
   chevron: "m9 5 7 7-7 7",
   logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h9",
+  // Relief items, drawn for the stock lines: a tied sack, a sheet pitched as a shelter, a bucket.
+  food: "M8 3h8l-1.5 3.5c3 1.5 4.5 5 4.5 9 0 3-2 5.5-7 5.5s-7-2.5-7-5.5c0-4 1.5-7.5 4.5-9L8 3ZM9.5 6.5h5M9 14h6",
+  tarp: "M2.5 19.5 12 5l9.5 14.5ZM12 5v14.5M8 19.5l4-6.5 4 6.5",
+  hygiene: "M4.5 9h15l-1.6 10.2a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8L4.5 9ZM7 9a5 5 0 0 1 10 0M8.5 13.5h7",
 } as const;
 
 export type IconName = keyof typeof PATHS;
