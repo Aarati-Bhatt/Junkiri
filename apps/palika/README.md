@@ -1,8 +1,8 @@
-# Office console · कार्यालय
+# Junkiri Palika · पालिका
 
 The console for the people who run relief: **ward offices, the palika office, and Red Cross or partner coordinators**. One app with views that change by role.
 
-**Status:** built (`/palika/`, with `?role=palika`, `ward` or `partner`). Not built yet: logins, printed paper tokens, people and devices, rules editing.
+**Status:** built at `/palika/`: sign-in, first-run setup (with a setup code), and the screens below, each shown only to the roles that may use them. Night theme by default, Daylight for bright rooms. Not built yet: editing priority points, audited exports, sending SMS (preview only).
 
 ## Views by role
 
@@ -19,14 +19,12 @@ Exact permissions: [docs/ecosystem.md](../../docs/ecosystem.md).
 
 | Screen | Purpose |
 |---|---|
-| Overview | Each ward as a row of fireflies (received, token, nothing), with wards still waiting called out |
-| Decisions | One queue: possible duplicates shown side by side, tokens used twice, proposed removals, "missed" reports |
-| Families | Search and filter, with each family's full history |
-| Stock | Received (by source), promised to tokens, handed over, remaining |
-| Next round | Families with nothing first, then points. The shortage is shown before any token is issued. Issue by SMS or print paper tokens |
-| People and devices | Enrol with a QR code, revoke, assign wards (admin) |
-| Rules | The priority points table, versioned (admin) |
-| History | The event log, filterable, with who did what and when |
+| Today | One big number (families with nothing yet), decisions waiting, stock left, and each ward as a row of fireflies. Partners see public aggregates only |
+| Decisions | One queue: possible duplicates side by side ("keep this one" on each, or "two different families"), with Undo; tokens used twice; "I was missed" reports from the public page, registered on the spot; families to confirm (ward) |
+| Families | Search, each family's history, remove with a reason or undo a removal |
+| Next round | Families with nothing first, then points. The shortage is shown before the issue button. SMS preview in both languages; printable paper tokens for families without a phone |
+| Stock | Available, received, handed over, promised; record stock received |
+| People | Admin only: add staff and volunteers, one-time enrolment codes, sign a lost phone out, remove access |
 
 ## Must-haves
 

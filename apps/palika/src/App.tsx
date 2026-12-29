@@ -25,7 +25,13 @@ function Root() {
   const [ended, setEnded] = useState(false);
   useTheme();
   if (!session) return <Gate ended={ended} onIn={(next) => { saveSession("palika", next); setSession(next); setEnded(false); }} />;
-  return <Console key={accountKey(session)} session={session} onOut={(byServer) => { clearSession("palika"); setSession(null); setEnded(byServer); }} />;
+  return <Console key={accountKey(session)} session={session} onOut={(byServer) => {
+    // Reached once per tab, or again from another tab's broadcast; only the first counts.
+    if (!loadSession("palika")) return;
+    clearSession("palika");
+    setSession(null);
+    setEnded(byServer);
+  }} />;
 }
 
 // ---------- Theme: Night by default, Daylight for bright rooms ----------

@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@junkiri/i18n": "0.0.0",
-    "@junkiri/office": "0.0.0",
+    "@junkiri/palika": "0.0.0",
     "@junkiri/public": "0.0.0",
     "@junkiri/sync": "0.0.0",
     "@junkiri/ui": "0.0.0",
