@@ -1,45 +1,38 @@
 # Public site · सार्वजनिक
 
-The public face of Junkiri: the story of how it works, and a **live public count** of where relief has reached. Open to anyone, with no login and no names.
+The public information page: **where relief has reached, live**, for one palika at a time. Open to anyone, with no login and no names.
 
-**Status:** built (`/`), matching the Figma prototype. The live public count reads aggregates from the in-browser hub.
+**Status:** built at `/`. It reads only `GET /api/public/*` (aggregates from `packages/core`) and refreshes every 20 seconds. Choose a palika in the header, or link to one with `/?palika=<id>`.
 
 ## Who it is for
 
-Hackathon judges, journalists, donors, neighbouring palikas, and families who want to see that their ward is counted.
+Families who want to see that their ward is counted, neighbours, journalists, donors, neighbouring palikas and hackathon judges.
 
-## Sections (from the Figma prototype)
+## What is on the page
 
-| Section | Interaction |
+| Part | What it shows |
 |---|---|
-| Hero: the relief night | 37 fireflies in 5 wards. Click a round (Day 3 morning → Office round → Hand-over done) to step the night forward. Hover or tap a firefly to see its ward and status |
-| The problem | The Bajhang case. Click 463 → 97 → 33 and watch families leave the list |
-| Try it | The volunteer phone demo: register offline, sync, a person settles the duplicate |
-| Who goes first | Tick a family's needs and the priority points add up live |
-| Public count | Ward rows of fireflies with totals. A removed family shows its reason as a category |
-| Closing | All 37 lights on, plus links to the app and the report |
-| Language | "नेपाली" in the masthead switches all copy and fonts |
-
-The live public count also has its own page (`/count`), fed by `GET /public/totals`.
+| The number | "**X of Y** families have received relief", how many still have nothing (they go first), and how many have a token to collect |
+| By ward | One line per ward: anonymous lights built from counts (received, token, nothing yet) and "X of Y". Above 150 families, each light stands for several |
+| Relief stock | Arrived, handed over and left, per item |
+| Who goes first | The rule in one sentence, and the points table from `packages/core` |
+| Not on the list? | Ward, family head, tole, an optional phone and note. Sent straight to the ward office as a decision for a person. Nothing is kept on the device |
+| Palika helpline | A call link, when the palika has a phone number |
 
 ## Must-haves
 
-- **No personal data, ever.** The site only calls aggregate endpoints.
-- **Fast and readable:**
-  - The story pages are prerendered to static HTML.
-  - Only the live count fetches data.
-  - The site works on slow connections.
-- **Motion is a bonus:**
-  - GSAP scroll storytelling and Lenis smooth scroll, only when `prefers-reduced-motion` allows.
-  - Every interaction also works by keyboard and tap.
-- **The "I was missed" form** sends straight to the API and shows a confirmation, with no echo of what was typed. It is never stored in the browser.
+- **No personal data, ever.** Only aggregate endpoints, and no fixture in the bundle. `npm run test:public` checks that no name, tole, phone or code appears on the page or in its storage.
+- **Fast and readable on a slow connection:** one small page, self-hosted fonts, and one request every 20 seconds.
+- **The "I was missed" form** sends straight to the API and confirms without echoing what was typed. It is never stored in the browser or put in the URL.
+- Works by keyboard and tap, in English and Nepali, at 360 px.
 
 ## Built with
 
-React and Vite, `packages/ui` in Night mode, `packages/i18n`, CSS transitions and IntersectionObserver. Prerendering is still to do.
+React and Vite, `packages/ui` in Night mode, `packages/i18n`, and `usePublicPalikas` / `usePublicPalika` from `packages/sync`.
 
 ## Run
 
 ```bash
-npm run dev -w apps/public           # once scaffolded
+npm run dev                          # then open http://localhost:5173/
+npm run test:public -- <demo password>
 ```
