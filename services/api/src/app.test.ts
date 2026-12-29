@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { generateToken, makeEvent, project, seededRandom, type Actor, type EventType, type JunkiriEvent, type Payloads } from "@junkiri/core";
+import { generateToken, makeEvent, project, seededRandom, SMALL_WARD_THRESHOLD, type Actor, type EventType, type JunkiriEvent, type Payloads, type PublicWard } from "@junkiri/core";
 import * as namuna from "@junkiri/core/fixtures";
 import { createApp } from "./app";
 import { pgliteDb, type Db } from "./db";
@@ -67,6 +67,18 @@ async function expectNothingPersonal(id: string) {
     }
     if (type === "family.removed") expect(json).not.toContain(payload.reason);
     if (type === "token.issued") expect(json).not.toContain(payload.code);
+  }
+  // The small-ward rule: no people counts at all for a ward with too few families,
+  // never a count of 1 or 2 as a number, and removal categories below the threshold
+  // only inside "other".
+  for (const w of r.json.totals.wards as PublicWard[]) {
+    if (w.families < SMALL_WARD_THRESHOLD) expect(w.people).toBeNull();
+    for (const v of Object.values(w.people ?? {})) {
+      if (v !== null) expect(v === 0 || v >= SMALL_WARD_THRESHOLD).toBe(true);
+    }
+    for (const [category, n] of Object.entries(w.removedByCategory)) {
+      if (category !== "other") expect(n).toBeGreaterThanOrEqual(SMALL_WARD_THRESHOLD);
+    }
   }
   return r.json;
 }
@@ -261,6 +273,10 @@ describe("public", () => {
   it("public totals contain no names, phones, toles, notes, reasons or token codes", async () => {
     const json = await expectNothingPersonal(palikaId);
     expect(json.totals.wards).toHaveLength(5);
+    // This palika has wards with one or two families: their people counts are hidden.
+    const small = (json.totals.wards as PublicWard[]).filter((w) => w.families > 0 && w.families < SMALL_WARD_THRESHOLD);
+    expect(small.length).toBeGreaterThan(0);
+    for (const w of small) expect(w.people).toBeNull();
   });
 
   it("lists palikas without private details", async () => {

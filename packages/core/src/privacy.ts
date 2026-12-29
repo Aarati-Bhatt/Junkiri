@@ -17,8 +17,10 @@ export interface PublicWard {
   removed: number;
   // Categories below the threshold are merged into "other".
   removedByCategory: Partial<Record<RemovalCategory, number>>;
-  // Disaggregated counts. null means "fewer than the threshold", hidden.
-  people: { women: number | null; childrenUnder5: number | null; elderly: number | null; disabled: number | null };
+  // Disaggregated counts. A null value means "fewer than the threshold", hidden.
+  // The whole set is null when the ward has fewer families than the threshold:
+  // then any count, however large, describes one or two households.
+  people: { women: number | null; childrenUnder5: number | null; elderly: number | null; disabled: number | null } | null;
 }
 
 export interface PublicTotals {
@@ -62,7 +64,7 @@ export function publicTotals(state: State, palikaId: string, threshold = SMALL_W
       nothing: r.nothing,
       removed: r.removed,
       removedByCategory,
-      people: {
+      people: r.families < threshold ? null : {
         women: suppress(people.women, threshold),
         childrenUnder5: suppress(people.childrenUnder5, threshold),
         elderly: suppress(people.elderly, threshold),

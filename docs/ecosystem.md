@@ -63,7 +63,7 @@ This is the data-visibility contract. A field marked ✗ must not appear in that
 | Priority rules (points table) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
 | Event history (audit) | ✗ | ◐ own ward | ✓ | ✗ | ✗ | ✗ | ✗ |
 
-**Small-ward rule:** the public and authority surfaces never show a count that could identify a family, for example "1 family in Ward 3 removed: moved to relatives". Removal reasons are public only as categories. If a category count in a ward falls below a threshold (default 3), it is merged into "other". The threshold is decided by the palika.
+**Small-ward rule:** the public and authority surfaces never show a count that could identify a family, for example "1 family in Ward 3 removed: moved to relatives". Removal reasons are public only as categories. If a category count in a ward falls below a threshold (default 3), it is merged into "other". People counts (women and girls, children under 5, people aged 65 or over, people with a disability) are hidden one by one below the threshold, and hidden for the whole ward when the ward has fewer families than the threshold, because then they describe one or two households. The threshold is decided by the palika. These rules hold for one response; counts that change between refreshes can still show one family (see the open question on how often counts may change, section 7).
 
 > The public prototype in Figma shows one firefly per family, with its ward and status. That is anonymous only because the data is fictional and per-family details are limited to a status. In production, keep per-family dots to status only, and apply the small-ward rule to everything else.
 
@@ -114,3 +114,4 @@ Families have no app. Junkiri reaches them on whatever they have.
 - Which partner organisations need their own view in phase 1? Red Cross only, or others too?
 - Who holds the palika admin role in practice: the CAO, or a delegated IT officer?
 - What small-ward threshold will the palika accept for public counts?
+- How often may the slow-moving public counts change? Two refreshes apart, a change in a ward's people counts shows what one newly registered family added, and a change in its removal categories shows why one family was removed. So does stock: one food pack goes to a family of up to 4 and two to a larger one (`packageFor`), so `handedOver.food` minus `handedOver.tarp` counts the hand-overs to larger families, and its change at a hand-over gives that family's size class. Options: publish them from an hourly or daily snapshot, round them, or drop removal categories per ward. Until this is decided, `apps/public` does not show people counts, removals or categories.
