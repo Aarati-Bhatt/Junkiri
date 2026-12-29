@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { generateToken, makeEvent, namuna, project, seededRandom, type Actor, type EventType, type JunkiriEvent, type Payloads } from "@junkiri/core";
+import { generateToken, makeEvent, project, seededRandom, type Actor, type EventType, type JunkiriEvent, type Payloads } from "@junkiri/core";
+import * as namuna from "@junkiri/core/fixtures";
 import { createApp } from "./app";
 import { pgliteDb, type Db } from "./db";
 import { migrate } from "./migrations";

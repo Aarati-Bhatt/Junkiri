@@ -4,7 +4,8 @@ import Dexie from "dexie";
 import { createApp } from "@junkiri/api";
 import { pgliteDb } from "@junkiri/api/db";
 import { migrate } from "@junkiri/api/migrations";
-import { makeEvent, namuna, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
+import { makeEvent, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
+import * as namuna from "@junkiri/core/fixtures";
 import { SyncEngine, wipeAccount } from "./engine";
 import { createApi, type FetchLike } from "./http";
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  activeFamilies, makeEvent, namuna, packageFor, parseToken, ulid,
+  activeFamilies, makeEvent, packageFor, parseToken, ulid,
   type Actor, type EventType, type FamilyDetails, type FamilyView, type HouseDamage, type JunkiriEvent, type Payloads, type State,
 } from "@junkiri/core";
 import { I18nProvider, useI18n } from "@junkiri/i18n";
@@ -320,12 +320,14 @@ function Register({ session, onBack, onSave }: { session: Session; onBack: () =>
   const [f, setF] = useState(empty);
   const [tried, setTried] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const demo = session.palika.id === DEMO_PALIKA ? (session.user.name.startsWith("Dipak") ? namuna.LIVE_DEMO.dipak : namuna.LIVE_DEMO.sarita) : null;
+  const demo = session.palika.id === DEMO_PALIKA;
   const valid = f.head.trim() && f.tole.trim() && f.size > 0 && f.consent;
 
-  const fillDemo = () => {
+  // The sample family loads only here, in the demo palika, so no other page ships it.
+  const fillDemo = async () => {
     if (!demo) return;
-    const d = namuna.detailsFrom(demo);
+    const { LIVE_DEMO, detailsFrom } = await import("@junkiri/core/fixtures");
+    const d = detailsFrom(session.user.name.startsWith("Dipak") ? LIVE_DEMO.dipak : LIVE_DEMO.sarita);
     setF({ ...empty, head: d.head, phone: d.phone ?? "", ward: wards.includes(d.ward) ? d.ward : wards[0]!, tole: d.tole, size: d.size, house: d.house, ...d.members, ...d.flags, consent: true });
   };
   const save = async () => {
@@ -343,7 +345,7 @@ function Register({ session, onBack, onSave }: { session: Session; onBack: () =>
     <form className={s.screen} onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <SubHeader title={t("v.reg.title")} onBack={onBack} />
       <div className={s.form}>
-        {demo && <Action variant="quiet" onClick={fillDemo}>{t("v.reg.demo")}</Action>}
+        {demo && <Action variant="quiet" onClick={() => void fillDemo()}>{t("v.reg.demo")}</Action>}
         <Field label={t("vol.reg.head")} value={f.head} onChange={(e) => set("head", e.target.value)} autoComplete="off" error={tried && !f.head.trim() ? t("vol.reg.required") : undefined} />
         <Field label={t("vol.reg.phone")} value={f.phone} onChange={(e) => set("phone", e.target.value)} type="tel" inputMode="tel" autoComplete="off" />
         {wards.length > 1 && (

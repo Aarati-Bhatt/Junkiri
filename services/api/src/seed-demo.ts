@@ -8,7 +8,8 @@
 // Prints the demo sign-in details once. Set DEMO_PASSWORD to choose the
 // password; otherwise a random one is generated.
 import { randomBytes } from "node:crypto";
-import { namuna, type Actor } from "@junkiri/core";
+import type { Actor } from "@junkiri/core";
+import * as namuna from "@junkiri/core/fixtures";
 import { neonDb, pgliteDb, type Db } from "./db";
 import { DEMO_PALIKA_ID } from "./app";
 import { migrate } from "./migrations";
