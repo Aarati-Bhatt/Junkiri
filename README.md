@@ -4,7 +4,7 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status (29 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles) and an API with a Postgres event log and role-scoped sync. The public page is rebuilt next. Not yet: sending SMS (preview only) and encrypting the family data stored on phones.
+> **Status (29 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. Not yet: sending SMS (preview only) and encrypting the family data stored on phones.
 > **All data in this repository is fictional.** Until the data on phones is encrypted, nobody should enter a real person's details.
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
@@ -99,7 +99,7 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 | PWA | vite-plugin-pwa (Workbox) | Opens with no internet once loaded |
 | Text | A small typed i18n in `packages/i18n` | English and Nepali, with fonts switching per language. No extra dependency |
 | Styling | CSS Modules and CSS variables generated from the Figma tokens | Bespoke design, no utility-kit look |
-| Motion | CSS transitions and IntersectionObserver, public site only | Fireflies light up one by one, sections reveal on scroll. Turned off for reduced motion. No extra library |
+| Motion | Almost none, on purpose | Quiet screens: motion only to explain a change. No animation library |
 | Server | Node 24, Hono 5 | Small, and the same code runs locally and on Vercel |
 | Database | Postgres 18 on Neon (cloud), PGlite (local dev and tests) | One SQL schema everywhere, no Docker |
 | Tests | Vitest, fake-indexeddb, and puppeteer-core end-to-end checks in real Chrome (Playwright later) | Proves the "works with no signal" claim |
@@ -119,6 +119,7 @@ npm run typecheck
 npm run build               # static build in apps/web/dist
 npm run test:volunteer -- <demo password>   # Chrome end to end: enrol, offline, sync, PIN
 npm run test:palika -- <demo password>      # Chrome end to end: people, decisions, rounds, revoked phone, roles
+npm run test:public -- <demo password>      # Chrome end to end: counts only, and a missed-family report
 ```
 
 Locally the API uses PGlite in `services/api/.data/` (stop `npm run dev` before re-running the seed). Set `DATABASE_URL` in `services/api/.env.local` to use Neon instead; never commit that file.

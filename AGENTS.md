@@ -66,6 +66,7 @@ npm test             # Vitest, all workspaces (API tests use a real Postgres in 
 npm run build        # static build
 npm run test:volunteer -- <demo password>   # Chrome end to end, volunteer app (needs dev + seed)
 npm run test:palika -- <demo password>      # Chrome end to end, palika console and phone (needs dev + seed)
+npm run test:public -- <demo password>      # Chrome end to end, public page and a missed-family report (needs dev + seed)
 ```
 
 Lint and Playwright are not set up yet (deadline scope); the two Chrome checks use puppeteer-core. Update this section in the same change if commands change.
