@@ -1,1 +1,2 @@
-export { Action, Choice, Family, Field, Firefly, Link, Wordmark, type FireflyStatus } from "./components";
+export { Action, Choice, Family, Field, Firefly, Link, Stepper, Wordmark, type FireflyStatus } from "./components";
+export { Icon, type IconName } from "./icons";
