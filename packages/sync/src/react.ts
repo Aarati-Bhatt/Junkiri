@@ -19,13 +19,23 @@ export function useEngine(session: Session | null, onSignedOut: () => void) {
     if (!engine) return;
     let alive = true;
     const load = async () => {
-      const [e, r] = await Promise.all([engine.events(), engine.rejectedEvents()]);
+      // A sign-out can close the database mid-read; the screen is being reset then anyway.
+      const [e, r] = await Promise.all([engine.events(), engine.rejectedEvents()]).catch(() => [[], []] as [JunkiriEvent[], Rejected[]]);
       if (!alive) return;
       setEvents(e);
       setRejected(r);
       setStatus(engine.status);
     };
-    const off = engine.subscribe(() => void load());
+    const off = engine.subscribe(() => {
+      // Signed out here or in another tab: drop everything held in memory at once.
+      if (engine.status.signedOut) {
+        setEvents([]);
+        setRejected([]);
+        setStatus({ ...engine.status });
+        return;
+      }
+      void load();
+    });
     void load();
     engine.start();
     return () => {

@@ -11,6 +11,8 @@ export interface Me {
 export interface Session extends Me {
   token: string;
   deviceId: string | null;
+  /** When a web (office) session ends; null for phones. */
+  expiresAt?: string | null;
 }
 
 const key = (app: AppName) => `junkiri.session.${app}`;

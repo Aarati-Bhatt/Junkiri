@@ -120,6 +120,24 @@ describe("sync engine against the real API", () => {
     expect(await Dexie.exists(tabA.db.name)).toBe(false);
   });
 
+  it("drops copies pulled before redaction and pulls them again, keeping unsent records", async () => {
+    const account = "old.phone.v1";
+    const v1 = new Dexie(`junkiri.${account}`);
+    v1.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
+    const pulled = { ...register("dipak", "fam-old", 3), seq: 5 };
+    const unsent = register("sarita", "fam-new", 3);
+    await v1.table("events").bulkPut([pulled, unsent]);
+    await v1.table("outbox").put(unsent);
+    await v1.table("meta").put({ key: "cursor", value: 5 });
+    v1.close();
+    const engine = new SyncEngine(account, "token", api, { intervalMs: 60_000 });
+    const ids = (await engine.events()).map((e) => e.id);
+    expect(ids).toEqual([unsent.id]);
+    expect(await engine.db.meta.get("cursor")).toBeUndefined();
+    expect(await engine.db.outbox.count()).toBe(1);
+    await engine.destroy();
+  });
+
   it("wipes a locked phone without an engine", async () => {
     const phone = await volunteer("Locked phone", [3]);
     await phone.append([register("sarita", "fam-l", 3)]);
