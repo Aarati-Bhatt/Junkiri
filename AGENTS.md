@@ -46,7 +46,7 @@ Breaking any of these is a bug, even when tests pass.
 | `apps/office` | Console for ward, palika and partner staff | `apps/office/AGENTS.md` |
 | `apps/public` | Public website and live public count | `apps/public/AGENTS.md` |
 | `apps/authority` | District and province dashboard (phase 3) | `apps/authority/AGENTS.md` |
-| `apps/web` | Vite host. Serves every surface from one origin (`/`, `/volunteer/`, `/office/`, `/demo/`) | this file |
+| `apps/web` | Vite host. Serves every surface from one origin (`/`, `/volunteer/`, `/office/`) | this file |
 | `services/api` | Sync, auth, public totals, SMS | `services/api/AGENTS.md` |
 | `packages/core` | Domain logic, pure TypeScript | `packages/core/AGENTS.md` |
 | `packages/sync` | On-device store, outbox, sync client | `packages/sync/AGENTS.md` |

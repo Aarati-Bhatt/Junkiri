@@ -214,3 +214,20 @@ describe("public", () => {
     expect(r.json.palikas[0]).toEqual({ id: palikaId, nameEn: "Test Palika", nameNe: "परीक्षण पालिका", district: "Kailali", wards: 5 });
   });
 });
+
+describe("demo seed", () => {
+  it("creates the fictional demo palika without touching real palikas", async () => {
+    const { seedDemo, DEMO_PALIKA } = await import("./seed-demo");
+    const before = await db.query<{ n: number }>("select count(*)::int as n from events where palika_id = $1", [palikaId]);
+    const { codes } = await seedDemo(db, "demo-password-1");
+    const again = await seedDemo(db, "demo-password-1"); // re-runnable
+    expect(Object.keys(again.codes)).toEqual(Object.keys(codes));
+    const after = await db.query<{ n: number }>("select count(*)::int as n from events where palika_id = $1", [palikaId]);
+    expect(after[0]!.n).toBe(before[0]!.n);
+    const demo = (await call(`/public/palikas/${DEMO_PALIKA}`)).json;
+    expect(demo.totals.totals.received).toBe(14);
+    const enrol = await call("/enrol", { body: { code: again.codes["Sarita"] } });
+    expect(enrol.status).toBe(201);
+    expect(enrol.json.user.wards).toEqual([3, 4]);
+  });
+});

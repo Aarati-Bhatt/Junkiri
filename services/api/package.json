@@ -10,7 +10,8 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "migrate": "tsx src/migrate-cli.ts"
+    "migrate": "tsx src/migrate-cli.ts",
+    "seed:demo": "tsx src/seed-demo.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",

@@ -114,3 +114,18 @@ export function Choice({ type, name, checked, onChange, children, aside }: Choic
     </label>
   );
 }
+
+// Number input with large − and + targets, for counts on a phone.
+export function Stepper({ label, value, onChange, min = 0, max = 40 }: { label: string; value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const id = useId();
+  return (
+    <div className={s.stepper}>
+      <span className={s.stepperLabel} id={id}>{label}</span>
+      <div className={s.stepperControls} role="group" aria-labelledby={id}>
+        <button type="button" className={s.stepperBtn} aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+        <output className={s.stepperValue} aria-live="polite">{value}</output>
+        <button type="button" className={s.stepperBtn} aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+      </div>
+    </div>
+  );
+}

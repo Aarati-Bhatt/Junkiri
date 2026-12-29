@@ -57,4 +57,4 @@
 .stockForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; align-items: end; }
 
 .sms { font-family: var(--font-mono); font-size: 14px; padding: 16px; border: 1px dashed var(--color-border-strong); max-width: 520px; }
-.smsNe { font-family: "Anek Devanagari", var(--font-mono); font-size: 15px; }
+.smsNe { font-family: "Anek Devanagari Variable", var(--font-mono); font-size: 15px; }
