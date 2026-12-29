@@ -49,6 +49,27 @@ async function enrolVolunteer(name: string, wards: number[]) {
   return { token: r.json.token as string, deviceId: r.json.deviceId as string, code: p.enrolmentCode! };
 }
 
+// Asserts that a palika's public response holds nothing personal from its events.
+async function expectNothingPersonal(id: string) {
+  const r = await call(`/public/palikas/${id}`);
+  expect(r.status).toBe(200);
+  const json = JSON.stringify(r.json);
+  const rows = await db.query<{ type: string; payload: Record<string, any> }>("select type, payload from events where palika_id = $1", [id]);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const { type, payload } of rows) {
+    const d = payload.details ?? (type === "missed.reported" ? payload : null);
+    if (d) {
+      expect(json).not.toContain(d.head);
+      if (d.tole) expect(json).not.toContain(d.tole);
+      if (d.phone) expect(json).not.toContain(d.phone);
+      if (d.note) expect(json).not.toContain(d.note);
+    }
+    if (type === "family.removed") expect(json).not.toContain(payload.reason);
+    if (type === "token.issued") expect(json).not.toContain(payload.code);
+  }
+  return r.json;
+}
+
 const registration = (who: keyof typeof namuna.LIVE_DEMO, familyId: string) =>
   ev("family.registered", namuna.LIVE_DEMO[who].ward, { familyId, details: namuna.detailsFrom(namuna.LIVE_DEMO[who]) });
 
@@ -148,6 +169,36 @@ describe("sync", () => {
     expect(state.conflicts[0]!.first.by.displayName).toBe("Two");
   });
 
+  it("phones never receive removal reasons, or the phone numbers of families others registered", async () => {
+    const vol = await enrolVolunteer("Ward 4 phone", [4]);
+    const famA = `fam_${"A".repeat(26)}`;
+    const famB = `fam_${"B".repeat(26)}`;
+    const own = ev("family.registered", 4, { familyId: famB, details: { ...namuna.detailsFrom(namuna.LIVE_DEMO.sarita), head: "Own Test Family", phone: "90000 00888" } });
+    const pushed = await sync(admin, [
+      ev("family.registered", 4, { familyId: famA, details: { ...namuna.detailsFrom(namuna.LIVE_DEMO.sarita), head: "Office Test Family", phone: "90000 00777" } }),
+      ev("family.removed", 4, { familyId: famA, category: "moved_away", reason: "Moved to relatives in a test town" }),
+    ]);
+    expect(pushed.json.rejected).toEqual([]);
+    expect((await sync(vol.token, [own])).json.rejected).toEqual([]);
+    const body = JSON.stringify((await sync(vol.token)).json);
+    expect(body).toContain("Office Test Family");
+    expect(body).not.toContain("90000 00777");
+    expect(body).not.toContain("Moved to relatives");
+    expect(body).toContain("90000 00888"); // the volunteer's own registration keeps its phone
+    // The office still sees everything.
+    expect(JSON.stringify((await sync(admin)).json)).toContain("Moved to relatives");
+  });
+
+  it("registers a family id once, and refuses events for unknown families", async () => {
+    const famC = `fam_${"C".repeat(26)}`;
+    const first = ev("family.registered", 2, { familyId: famC, details: { ...namuna.detailsFrom(namuna.LIVE_DEMO.sarita), ward: 2 } });
+    const again = ev("family.registered", 3, { familyId: famC, details: { ...namuna.detailsFrom(namuna.LIVE_DEMO.sarita), ward: 3 } });
+    const ghost = ev("family.confirmed", null, { familyId: `fam_${"Z".repeat(26)}` });
+    const r = await sync(admin, [first, again, ghost]);
+    expect(r.json.accepted.map((a: { id: string }) => a.id)).toEqual([first.id]);
+    expect(r.json.rejected).toEqual([{ id: again.id, reason: "family id already registered" }, { id: ghost.id, reason: "unknown family" }]);
+  });
+
   it("partners never receive family events", async () => {
     await addPerson({ role: "partner_coordinator", name: "Ramesh", email: "ramesh@test.np", password: "long-password-1", org: "Red Cross" });
     const partner = await login("ramesh@test.np");
@@ -182,7 +233,7 @@ describe("sync", () => {
 
 describe("public", () => {
   it("missed reports reach the ward office, never volunteers or the public", async () => {
-    const r = await call(`/public/palikas/${palikaId}/missed`, { body: { ward: 4, head: "Lalita Devi Rana", phone: "98000 00555", tole: "Ghat Tole", note: "Not visited" } });
+    const r = await call(`/public/palikas/${palikaId}/missed`, { body: { ward: 4, head: "Lalita Devi Rana", phone: "90000 00555", tole: "Ghat Tole", note: "Not visited" } });
     expect(r.status).toBe(201);
     expect(JSON.stringify(r.json)).not.toContain("Lalita");
     await addPerson({ role: "ward_officer", name: "Gita", email: "gita@test.np", password: "long-password-1", wards: [4] });
@@ -192,21 +243,9 @@ describe("public", () => {
     expect(project((await sync(vol.token)).json.events).missed).toHaveLength(0);
   });
 
-  it("public totals contain no names, phones, toles or token codes", async () => {
-    const r = await call(`/public/palikas/${palikaId}`);
-    expect(r.status).toBe(200);
-    const json = JSON.stringify(r.json);
-    const rows = await db.query<{ type: string; payload: Record<string, any> }>("select type, payload from events where palika_id = $1", [palikaId]);
-    for (const { type, payload } of rows) {
-      const d = payload.details ?? (type === "missed.reported" ? payload : null);
-      if (d) {
-        expect(json).not.toContain(d.head);
-        if (d.tole) expect(json).not.toContain(d.tole);
-        if (d.phone) expect(json).not.toContain(d.phone);
-      }
-      if (type === "token.issued") expect(json).not.toContain(payload.code);
-    }
-    expect(r.json.totals.wards).toHaveLength(5);
+  it("public totals contain no names, phones, toles, notes, reasons or token codes", async () => {
+    const json = await expectNothingPersonal(palikaId);
+    expect(json.totals.wards).toHaveLength(5);
   });
 
   it("lists palikas without private details", async () => {
@@ -224,10 +263,11 @@ describe("demo seed", () => {
     expect(Object.keys(again.codes)).toEqual(Object.keys(codes));
     const after = await db.query<{ n: number }>("select count(*)::int as n from events where palika_id = $1", [palikaId]);
     expect(after[0]!.n).toBe(before[0]!.n);
-    const demo = (await call(`/public/palikas/${DEMO_PALIKA}`)).json;
+    const demo = await expectNothingPersonal(DEMO_PALIKA);
     expect(demo.totals.totals.received).toBe(14);
-    const enrol = await call("/enrol", { body: { code: again.codes["Sarita"] } });
-    expect(enrol.status).toBe(201);
-    expect(enrol.json.user.wards).toEqual([3, 4]);
+    // A fresh server instance, so earlier tests' enrolments don't count toward its rate limit.
+    const res = await createApp(db, {}).request("/api/enrol", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: again.codes["Sarita"] }) });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { user: { wards: number[] } }).user.wards).toEqual([3, 4]);
   });
 });

@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import {
-  authorize, can, project, publicTotals, parseIncoming, ulid,
-  type Actor, type Incoming, type JunkiriEvent, type Role,
+  authorize, can, forVolunteer, project, publicTotals, parseIncoming, ulid,
+  type Actor, type EventType, type Incoming, type JunkiriEvent, type Role,
 } from "@junkiri/core";
 import type { Db, Queryable } from "./db";
 import { hashPassword, newEnrolmentCode, newId, newToken, normaliseCode, rateLimiter, sameSecret, sha256, slug, verifyPassword } from "./security";
@@ -29,6 +29,10 @@ const STAFF_ROLES = ["palika_admin", "palika_officer", "ward_officer", "partner_
 const WEB_SESSION_HOURS = 12;
 const ENROLMENT_HOURS = 72;
 const PULL_LIMIT = 500;
+// Reserved for the demo seed (seed-demo.ts), which resets this palika.
+export const DEMO_PALIKA_ID = "namuna-demo";
+// Events that may have no ward: stock, and duplicate decisions across two wards.
+const WARDLESS = new Set<EventType>(["stock.received", "duplicate.resolved", "duplicate.reopened"]);
 const PUSH_LIMIT = 200;
 
 const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
@@ -124,7 +128,9 @@ export function createApp(db: Db, config: Config = {}) {
     if (!a.name?.trim() || !a.email?.includes("@") || (a.password?.length ?? 0) < 8) return bad(c, 400, "Admin name, email and a password of 8+ characters are needed");
     const email = a.email.trim().toLowerCase();
     if ((await db.query("select 1 from users where email = $1", [email])).length) return bad(c, 409, "That email is already used");
-    const palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
+    let palikaId = DEMO_PALIKA_ID;
+    // The demo seed owns and resets "namuna-demo", so setup must never produce it.
+    while (palikaId === DEMO_PALIKA_ID) palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
     const userId = newId("usr");
     const hash = await hashPassword(a.password!);
     const token = await db.tx(async (q) => {
@@ -256,13 +262,14 @@ export function createApp(db: Db, config: Config = {}) {
     const p = e.payload as Record<string, unknown>;
     const familyWard = async (familyId: string) => {
       if (batch.has(familyId)) return batch.get(familyId)!;
-      const [r] = await q.query<{ ward: number }>("select (payload->'details'->>'ward')::int as ward from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2", [palikaId, familyId]);
+      const [r] = await q.query<{ ward: number }>("select (payload->'details'->>'ward')::int as ward from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2 order by seq limit 1", [palikaId, familyId]);
       return r?.ward ?? null;
     };
     switch (e.type) {
       case "family.registered": return (p.details as { ward: number }).ward;
       case "stock.received": return null;
-      case "duplicate.resolved": {
+      case "duplicate.resolved":
+      case "duplicate.reopened": {
         const a = await familyWard(String(p.a));
         const b = await familyWard(String(p.b));
         return a !== null && a === b ? a : null;
@@ -307,7 +314,22 @@ export function createApp(db: Db, config: Config = {}) {
             continue;
           }
           const e = parsed.event;
+          const p = e.payload as { familyId?: unknown };
+          if (e.type === "family.registered") {
+            const familyId = String(p.familyId);
+            const [taken] = batchWards.has(familyId) ? [true] : await q.query("select 1 from events where palika_id = $1 and type = 'family.registered' and payload->>'familyId' = $2", [s.palikaId, familyId]);
+            if (taken) {
+              rejected.push({ id: e.id, reason: "family id already registered" });
+              continue;
+            }
+          }
           const ward = await wardFor(q, s.palikaId, e, batchWards);
+          // Every family and token event must belong to a known family's ward, or it
+          // could reach the wrong ward's phones and officers.
+          if (ward === null && !WARDLESS.has(e.type)) {
+            rejected.push({ id: e.id, reason: "unknown family" });
+            continue;
+          }
           const denied = authorize(e, { role: s.role, wards: s.wards }, can, ward);
           if (denied) {
             rejected.push({ id: e.id, reason: denied });
@@ -327,17 +349,18 @@ export function createApp(db: Db, config: Config = {}) {
     // Down-sync, scoped by role. Partners never receive family events.
     const scope =
       s.role === "partner_coordinator" ? "and type = 'stock.received'"
-      : s.role === "volunteer" ? "and ward_id = any($3::int[]) and type not like 'missed.%'"
-      : s.role === "ward_officer" ? "and (ward_id = any($3::int[]) or ward_id is null)"
+      : s.role === "volunteer" ? "and ward_id = any($4::int[]) and type not like 'missed.%'"
+      : s.role === "ward_officer" ? "and (ward_id = any($4::int[]) or ward_id is null)"
       : "";
-    const params: unknown[] = [s.palikaId, cursor];
-    if (s.wards && scope.includes("$3")) params.push(s.wards);
-    const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 and seq > $2 ${scope} order by seq limit ${PULL_LIMIT + 1}`, params);
-    const more = rows.length > PULL_LIMIT;
-    const events = rows.slice(0, PULL_LIMIT).map(toEvent);
+    // Read the high-water mark first and only pull up to it: an event committed
+    // after this point gets a higher seq and arrives on the next pull.
     const [top] = await db.query<{ seq: number }>("select coalesce(max(seq), 0)::int as seq from events where palika_id = $1", [s.palikaId]);
-    // The cursor is the last seq this client has now seen; when nothing in scope
-    // is newer, jump to the palika's latest so the next pull starts there.
+    const params: unknown[] = [s.palikaId, cursor, top!.seq];
+    if (s.wards && scope.includes("$4")) params.push(s.wards);
+    const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 and seq > $2 and seq <= $3 ${scope} order by seq limit ${PULL_LIMIT + 1}`, params);
+    const more = rows.length > PULL_LIMIT;
+    const events = rows.slice(0, PULL_LIMIT).map(toEvent).map((e) => (s.role === "volunteer" ? forVolunteer(e, s.userId) : e));
+    // When nothing in scope is newer, jump to the high-water mark so the next pull starts there.
     const nextCursor = more ? events[events.length - 1]!.seq! : Math.max(cursor, top!.seq);
     if (s.deviceId) await db.query("update devices set last_seen_at = now() where id = $1", [s.deviceId]);
     return c.json({ accepted, rejected, events, cursor: nextCursor, more });

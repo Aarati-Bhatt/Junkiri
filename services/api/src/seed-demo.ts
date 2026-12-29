@@ -10,10 +10,11 @@
 import { randomBytes } from "node:crypto";
 import { namuna, type Actor } from "@junkiri/core";
 import { neonDb, pgliteDb, type Db } from "./db";
+import { DEMO_PALIKA_ID } from "./app";
 import { migrate } from "./migrations";
 import { hashPassword, newEnrolmentCode, normaliseCode, sha256 } from "./security";
 
-export const DEMO_PALIKA = "namuna-demo";
+export const DEMO_PALIKA = DEMO_PALIKA_ID;
 
 export async function seedDemo(db: Db, password: string) {
   const ids = { admin: "usr_demo_admin", kamala: "usr_demo_kamala", gita: "usr_demo_gita", ramesh: "usr_demo_ramesh", sarita: "usr_demo_sarita", dipak: "usr_demo_dipak" };
