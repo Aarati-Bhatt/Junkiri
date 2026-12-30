@@ -1,6 +1,6 @@
 # जुनकिरी · Junkiri
 
-**One shared relief list for a flood-hit palika, so relief reaches each family once and nobody is missed.**
+**Disaster response and relief coordination for a palika: one shared relief list after a flood, landslide, earthquake, fire or other disaster, so relief reaches each family once and nobody is missed.**
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 

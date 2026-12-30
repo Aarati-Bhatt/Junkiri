@@ -6,7 +6,7 @@ The console for the people who run relief: **ward offices, the palika office, an
 
 **On a shared office computer:** the console keeps a copy of the palika's list so it works through power and network cuts. So it shows nothing stored until the session is confirmed (its 12-hour end is checked even offline, then the server when online), signs out after 30 minutes without use, and sign-out in one tab clears every tab.
 
-Not built yet: editing priority points, audited exports, sending SMS (preview only).
+Not built yet: editing priority points and audited exports. SMS tokens and ward messages send through Sparrow SMS when it is configured, or the built-in simulator in the demo (see `services/api/README.md`).
 
 ## Views by role
 
