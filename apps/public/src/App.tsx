@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { pointsFromTable, type PointsKey, type PublicWard } from "@junkiri/core";
+import { bipadIncidentUrl, pointsFromTable, type PointsKey, type PublicResponse, type PublicWard } from "@junkiri/core";
 import { formatNumber, I18nProvider, translate, useI18n, type Lang, type MessageKey } from "@junkiri/i18n";
 import { api, ApiError, OfflineError, usePublicPalika, usePublicPalikas, type PublicPalika } from "@junkiri/sync";
 import { Action, Choice, Field, Firefly, Icon, Mark, Wordmark } from "@junkiri/ui";
@@ -197,6 +197,7 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
         <div className={s.heroText}>
           {cycle}
           <h1 className={s.palika} id="pi-name">{name}</h1>
+          {data.totals.response && <ResponseLine response={data.totals.response} />}
           {totals.families === 0 ? <p className={s.heroLabel}>{t("pi.empty")}</p> : (
             <>
               <p className={s.count}>
@@ -705,6 +706,22 @@ function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; war
         <div><Action type="submit" disabled={busy || !f.ward || !f.head.trim()}>{t("pi.missed.send")}</Action></div>
       </form>
     </section>
+  );
+}
+
+// The disaster this relief is for, and on whose word: counts and names stay out.
+function ResponseLine({ response: r }: { response: PublicResponse }) {
+  const { t, n, date, digits } = useI18n();
+  const b = r.source.bipad;
+  return (
+    <p className={s.respLine}>
+      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: date(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
+      <span className={s.respSrc}>
+        {t("pi.resp.source", { source: b ? t("pi.resp.bipad", { id: digits(b.id) }) : t(`src.${r.source.kind}`) })}
+        {b && <> <a href={bipadIncidentUrl(b.id)} target="_blank" rel="noreferrer noopener">{t("p.resp.bipad.open")}</a></>}
+      </span>
+      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: date(r.closedOn) })}</span>}
+    </p>
   );
 }
 

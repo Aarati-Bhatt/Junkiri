@@ -278,3 +278,8 @@
   .tally { max-width: none; }
   .tally > span { width: 7px; height: 7px; }
   }
+
+/* The response line under the palika name */
+.respLine { display: grid; gap: var(--space-4); max-width: 40em; font-size: 16px; color: var(--color-text-secondary); }
+.respSrc { font-size: 14px; overflow-wrap: anywhere; }
+.respSrc a { color: var(--color-text-primary); text-underline-offset: 3px; }
