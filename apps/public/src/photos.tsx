@@ -37,7 +37,7 @@ export const PHOTOS = {
 export function Photo({ photo, className, eager }: { photo: PhotoInfo; className?: string; eager?: boolean }) {
   const [small, large] = photo.widths;
   return (
-    <div className={`${s.photo} ${className ?? ""}`} aria-hidden="true">
+    <div className={`${s.photo} ${className ?? ""}`} aria-hidden="true" data-parallax="">
       <img
         src={`/photos/${photo.file}-${small}.webp`}
         srcSet={`/photos/${photo.file}-${small}.webp ${small}w, /photos/${photo.file}-${large}.webp ${large}w`}
