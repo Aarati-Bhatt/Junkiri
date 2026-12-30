@@ -4,6 +4,7 @@ import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { api, usePublicPalika } from "@junkiri/sync";
 import { Action, Firefly } from "@junkiri/ui";
 import { errorKey, type Ctx } from "./context";
+import { ResponseCard } from "./Response";
 import s from "./palika.module.css";
 
 const ITEMS = ["food", "tarp", "hygiene"] as const;
@@ -15,6 +16,7 @@ export function Today({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
   const demoAdmin = ctx.session.palika.id === "namuna-demo" && ctx.session.user.role === "palika_admin";
   return (
     <>
+      <ResponseCard ctx={ctx} />
       <StaffToday ctx={ctx} waiting={waiting} />
       {demoAdmin && <DemoTools ctx={ctx} />}
     </>

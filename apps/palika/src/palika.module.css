@@ -171,3 +171,19 @@ button.fact:hover .factLabel { color: var(--color-text-primary); }
   .report .secondary, .report .lead, .repRow dt, .repFoot, .report .table th { color: CanvasText; }
   .repGrid { grid-template-columns: 1fr 1fr; }
 }
+
+/* Response: the disaster and its official source */
+.respSource { display: grid; gap: 4px; justify-items: end; overflow-wrap: anywhere; }
+.respSource a { font-size: 13px; color: var(--color-text-primary); text-underline-offset: 3px; }
+.respLoss { display: grid; gap: 4px; max-width: 520px; }
+.respForm { display: grid; gap: 20px; max-width: 720px; }
+.respDate { max-width: 240px; }
+.respList { list-style: none; margin: 0; padding: 0; display: grid; }
+.respList li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.respItem { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.respLookup { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.respLookup > :first-child { flex: 1 1 200px; max-width: 280px; }
+@media (max-width: 560px) {
+  .respSource { justify-items: start; }
+  .respList li { flex-direction: column; align-items: start; }
+}
