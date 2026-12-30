@@ -9,4 +9,8 @@ export * from "./projections";
 export * from "./privacy";
 export * from "./access";
 export * from "./schemas";
-export * as namuna from "./fixtures/namuna";
+export * from "./sms";
+// Fictional demo data lives at "@junkiri/core/fixtures", so no app bundle ships it by accident.
+export * from "./report";
+export * from "./response";
+export * from "./dashboard";

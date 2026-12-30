@@ -4,7 +4,7 @@ Junkiri is built around **one append-only event log**. Phones, the office consol
 
 ```
 ┌──────────────────────┐     ┌──────────────────────┐
-│ apps/volunteer        │     │ apps/office           │
+│ apps/volunteer        │     │ apps/palika           │
 │  React PWA            │     │  React console        │
 │  packages/sync        │     │  packages/sync        │
 │  ├ local event log    │     │  (online first,       │
@@ -127,9 +127,17 @@ A hotspot node later forwards its events to the cloud with the same `/sync` prot
 
 ## 6. SMS
 
-- An adapter interface with providers: an Android phone acting as a gateway (demos, low cost), Sparrow SMS, or Aakash SMS.
+- An adapter interface (`services/api/src/sms.ts`). Built: a simulator (the default, nothing is sent) and Sparrow SMS. Not built: Aakash SMS, an Android gateway.
 - Outbound token messages are short. Devanagari text uses UCS-2, which fits 70 characters per message, so stay within 2 parts.
-- Inbound commands: `JK <token>` returns that token's status, and `JK MISSED <ward>` creates a `missed.reported` event. Replies never include other families' details.
+- Outbound: issuing a token with channel `sms` queues one message in the same transaction; it is sent after the sync commits, and the office can send it again.
+- Inbound commands (`packages/core/src/sms.ts`): `JK <token>` returns that token's status, and `JK MISSED <ward> <name>` creates a `missed.reported` event with the sender's number. The keyword is optional, and Nepali digits work. Replies never include other families' details, and a removed family's token reads as not found.
+- Response: `response.opened/updated/closed/reopened` events (palika-wide, no ward) record the disaster, affected wards and official source. A BIPAD source keeps a snapshot of the incident and its loss counts, read through the API from BIPAD's open API. The public page gets hazard, date, wards, source kind and the BIPAD incident number and date only (`publicTotals.response`): no typed reference, close reason, BIPAD title (it can name a tole) or actor. Demo palikas cannot link a BIPAD incident.
+- Today dashboard: core's `dashboard()` gives the response day, the official-versus-listed count, a 14-day trend in Nepal days, per-ward need (need points of families with nothing, longest wait, open and stale tokens) and an attention list. `wardsByNeed` orders wards only; family order stays with `planRound`.
+- Install: `/volunteer.webmanifest` and `/palika.webmanifest` with ids and scopes `/volunteer/` and `/palika/`, so they install as two apps; `InstallApp` in `packages/ui` uses `beforeinstallprompt` or shows written steps.
+- Ward messages: an officer's text to every family in one ward still waiting on an SMS token (`broadcastAudience` in core decides who). Each copy is logged with who sent it.
+- Paper tokens carry a QR holding only `JK1:` and the code (never a URL). The volunteer app reads it with the camera, offline: the phone's own `BarcodeDetector`, or a lazily loaded decoder (`jsqr`, precached) where there is none, such as iPhone Safari. Frames never leave the phone.
+- Situation report (`situationReport` in core, the console's **Report** tab): counts only, printable, internal to the palika. Small counts are not hidden, so it is not for the district or the public: those get `publicTotals` and its small-ward rule.
+- Sparrow calls the inbound webhook with GET, so the number and text pass through the query string: an accepted exception, see `services/api/README.md`.
 
 ## 7. Decisions still open
 

@@ -1,0 +1,55 @@
+/* The Junkiri mark. Colours from the --mark-* tokens; the lantern grows with --lit. */
+
+.mark { display: inline-block; flex: none; overflow: visible; vertical-align: middle; }
+.limbs { fill: none; stroke: var(--mark-limb); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wing { fill: var(--mark-wing); opacity: 0.86; }
+.vein { fill: none; stroke: var(--mark-vein); stroke-width: 0.7; stroke-linecap: round; opacity: 0.45; }
+.shell, .thorax { fill: var(--mark-body); }
+.thorax, .edge { stroke: var(--mark-edge); stroke-width: 1; }
+.edge { fill: none; }
+.segments { fill: none; stroke: var(--mark-body); stroke-width: 1.2; opacity: 0.6; }
+.shine { fill: none; stroke: var(--mark-edge); stroke-width: 1.4; stroke-linecap: round; opacity: 0.9; }
+.eye { fill: var(--mark-eye); }
+
+/* The lantern fills from the tail towards the thorax; its core brightens as it does. */
+.lantern {
+  fill: var(--mark-lantern);
+  transform-box: fill-box; transform-origin: left center;
+  transform: scaleX(var(--lit, 0.42));
+  transition: transform 1.6s var(--ease-reveal);
+}
+.core {
+  fill: var(--mark-lantern-core);
+  opacity: clamp(0, calc((var(--lit, 0.42) - 0.08) * 2.4), 0.95);
+  transition: opacity 1.6s var(--ease-reveal);
+}
+.halo {
+  fill: var(--mark-lantern);
+  opacity: calc(0.15 + var(--lit, 0.42) * 0.6);
+  transition: opacity 1.6s var(--ease-reveal);
+}
+
+/* A light came on: one bright flare from the lantern, then back to its glow. */
+.flareWrap { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.flareGlow { fill: var(--mark-lantern-core); }
+.flare .flareWrap { animation: flare 1.5s var(--ease-reveal); }
+@keyframes flare {
+  0% { opacity: 0; transform: scale(0.6); }
+  18% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+/* Flight: wings beat from their root, the body bobs, the lantern breathes. */
+.wings { transform-box: view-box; transform-origin: 104px 82px; }
+.body { transform-box: view-box; transform-origin: 100px 95px; }
+.flutter .wings { animation: beat 0.24s ease-in-out infinite alternate; }
+.flutter .body { animation: bob 3.2s ease-in-out infinite; }
+.flutter .halo { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes beat { from { transform: rotate(-9deg); } to { transform: rotate(7deg); } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-2deg); } }
+@keyframes breathe { 0%, 100% { opacity: calc(0.15 + var(--lit, 0.42) * 0.6); } 50% { opacity: calc(0.08 + var(--lit, 0.42) * 0.4); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .flutter .wings, .flutter .body, .flutter .halo { animation: none; }
+  .flare .flareWrap { animation: none; }
+}

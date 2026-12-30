@@ -50,3 +50,17 @@ export function byPriority(a: Rankable, b: Rankable): number {
 export function packageFor(d: Pick<FamilyDetails, "size">): ItemCounts {
   return { food: d.size > 4 ? 2 : 1, tarp: 1, hygiene: 1 };
 }
+
+// The public "who goes first" explainer: what a set of needs adds up to under a
+// palika's own published table. A house counts once, as destroyed or damaged,
+// the same as pointsFor. It never ranks a real family.
+export function pointsFromTable(
+  table: readonly { key: PointsKey; points: number }[],
+  ticked: readonly PointsKey[],
+): { total: number; counted: PointsKey[] } {
+  const chosen = new Set(ticked);
+  if (chosen.has("houseDestroyed")) chosen.delete("houseDamaged");
+  const counted = table.filter((row) => chosen.has(row.key)).map((row) => row.key);
+  const total = table.reduce((sum, row) => (chosen.has(row.key) ? sum + row.points : sum), 0);
+  return { total, counted };
+}

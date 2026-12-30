@@ -4,8 +4,18 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status (29 Dec 2026):** working in-browser demo. It has the volunteer phone, the office console, the public site and a `/demo/` presenter page, and the end-to-end demo check passes. There is no real server, SMS, login or encryption yet.
-> **All data in this repository is fictional.** Until logins and encryption exist, nobody should enter a real person's details.
+> **Status (30 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. SMS out and in: token messages and `JK <code>` / `JK MISSED` replies, through a built-in simulator by default or Sparrow SMS, plus ward messages. Paper tokens carry a QR that the volunteer app scans offline. A printable situation report (counts only). The **Today** dashboard shows need against response by ward, the last 14 days and what needs attention next. The volunteer app and the palika console **install as two separate apps**. A **response** records the disaster, the wards and its official source, linked to a verified **BIPAD Portal** incident with its official losses, or to a committee decision or DHM bulletin. Not yet: encrypting the family data stored on phones.
+> **All data in this repository is fictional.** Until the data on phones is encrypted, nobody should enter a real person's details.
+
+## Judges, start here
+
+**Live:** [junkiri-help.vercel.app](https://junkiri-help.vercel.app) · demo palika: *Namuna Palika (demo)*, Kailali. Every family in it is fictional.
+
+1. **Public page** ([`/`](https://junkiri-help.vercel.app)): what anyone can see. Counts only, one light per family, each palika in turn.
+2. **Palika console** ([`/palika/`](https://junkiri-help.vercel.app/palika/)): sign in as `admin@namuna-demo.example` (password in our submission form). **Today** shows the response; **Edit** → *BIPAD Portal incident* → **Find on BIPAD** lists real BIPAD incidents for the district (the demo palika can look but not link, to stay fictional). Open **Decisions**, then **Next round** → issue tokens, then **SMS** → *Try as a family*: send `JK` and a token code, or *Message a ward*. **Report** is the printable situation report for the palika chair (internal; counts only).
+3. **Volunteer app** ([`/volunteer/`](https://junkiri-help.vercel.app/volunteer/)) on a phone: install it, turn on airplane mode, register a family and hand over a token (type the code, or scan the QR on a paper slip). It syncs when signal returns.
+
+The six-minute walkthrough is [docs/demo-script.md](docs/demo-script.md). The full guide for each role is [docs/user-guide.md](docs/user-guide.md).
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
 
@@ -20,11 +30,11 @@ Junkiri is not one app. Each group of people gets its own surface, built for the
 | Who | Surface | Device | What they do |
 |---|---|---|---|
 | Ward and Red Cross volunteers | [`apps/volunteer`](apps/volunteer) | Cheap Android phone, often with no signal | Register families and hand over relief, offline |
-| Ward office (ward chair, ward secretary) | [`apps/office`](apps/office), ward view | Laptop or phone | Confirm who in the ward was affected, approve removals, answer "I was missed" reports |
-| Palika office (relief focal person, CAO) | [`apps/office`](apps/office), palika view | Laptop | Settle duplicates, track stock, plan rounds, issue tokens, enrol devices |
-| Red Cross and partner coordinators | [`apps/office`](apps/office), partner view | Laptop | Manage their own volunteers, record the stock they bring, see totals |
+| Ward office (ward chair, ward secretary) | [`apps/palika`](apps/palika), ward view | Laptop or phone | Confirm who in the ward was affected, approve removals, answer "I was missed" reports |
+| Palika office (relief focal person, CAO) | [`apps/palika`](apps/palika), palika view | Laptop | Settle duplicates, track stock, plan rounds, issue tokens, enrol devices |
+| Red Cross and partner coordinators | [`apps/palika`](apps/palika), partner view | Laptop | Manage their own volunteers, record the stock they bring, see totals |
 | Affected families | SMS and paper token, through [`services/api`](services/api) | Any phone, or none | Receive a token, check its status, report being missed |
-| District and province authorities | [`apps/authority`](apps/authority) | Laptop | Totals across palikas with no names, and exports for BIPAD |
+| District and province authorities | [`apps/authority`](apps/authority) | Laptop | Totals across palikas with no names, and exports for BIPAD (phase 3; Junkiri already reads BIPAD incidents) |
 | The public | [`apps/public`](apps/public) | Any browser | Totals by ward, stock in and out, and the rules for who goes first, with no names |
 
 ```
@@ -68,7 +78,7 @@ These are product rules, enforced in code, not slogans:
 ```
 apps/
   volunteer/    Offline-first PWA for ward and Red Cross volunteers
-  office/       Console for ward offices, the palika office and partners
+  palika/       Junkiri Palika: console for ward offices, the palika office and partners
   public/       Public website and live public count
   authority/    District and province dashboard (phase 3)
   web/          One host that serves every surface from one origin
@@ -83,6 +93,9 @@ docs/
   ecosystem.md     Actors, roles, permissions, who sees what
   architecture.md  Event log, sync, deployment modes, security
   challenge.md     The CD-04 brief, its resources and what they change
+  plan.md          The plan to make it real, in phases
+  demo-script.md   The six-minute demo for the judges
+  user-guide.md    How each role uses Junkiri, step by step
 .claude/agents/    Specialist AI agents for this repo
 ```
 
@@ -93,41 +106,59 @@ Each folder has its own `README.md` (what it is, for whom) and `AGENTS.md` (rule
 | Area | Choice | Why |
 |---|---|---|
 | Language | TypeScript, strict | One language from phone to server |
-| Apps | React 19, Vite 8: one multi-page host (`apps/web`) serving every surface | Agreed by the team. One origin lets the in-browser demo connect all surfaces |
+| Apps | React 19, Vite 8: one multi-page host (`apps/web`) serving every surface | Agreed by the team. One HTTPS origin for every surface and the API |
 | Workspace | npm workspaces | Built into Node, nothing extra to install |
 | Offline storage | IndexedDB via Dexie | Large, durable storage on cheap phones |
 | PWA | vite-plugin-pwa (Workbox) | Opens with no internet once loaded |
 | Text | A small typed i18n in `packages/i18n` | English and Nepali, with fonts switching per language. No extra dependency |
 | Styling | CSS Modules and CSS variables generated from the Figma tokens | Bespoke design, no utility-kit look |
-| Motion | CSS transitions and IntersectionObserver, public site only | Fireflies light up one by one, sections reveal on scroll. Turned off for reduced motion. No extra library |
-| Server | Node 24, Fastify | Small and fast |
-| Database | SQLite (laptop or ward hotspot), Postgres (hosted) | Same event log, two deployment modes |
-| Tests | Vitest, Playwright (including offline mode), fake-indexeddb | Proves the "works with no signal" claim |
+| Motion | Almost none, on purpose | Quiet screens: motion only to explain a change. No animation library |
+| Server | Node 24, Hono 5 | Small, and the same code runs locally and on Vercel |
+| Database | Postgres 18 on Neon (cloud), PGlite (local dev and tests) | One SQL schema everywhere, no Docker |
+| Tests | Vitest, fake-indexeddb, and puppeteer-core end-to-end checks in real Chrome (Playwright later) | Proves the "works with no signal" claim |
 | SMS | Provider adapter: Android SMS gateway for demos, Sparrow SMS or Aakash SMS later | Low cost first |
 
 ## Getting started
 
 ```bash
-npm install            # install every workspace
-npm run dev            # start the web host, then open:
-                       #   /            public site
-                       #   /volunteer/  volunteer phone (add ?device=sarita)
-                       #   /office/     office console
-                       #   /demo/       two phones and the office side by side
-npm test               # unit tests (Vitest)
+npm install                 # install every workspace
+npm run seed:demo           # optional: the fictional "Namuna Palika (demo)"; prints sign-ins and volunteer codes
+npm run demo:remove         # optional: remove the demo palikas and their demo accounts again
+npm run dev                 # API on :8787 and the apps on :5173, then open:
+                            #   /            public information
+                            #   /volunteer/  Junkiri Volunteer (enrol with a code)
+                            #   /palika/     Junkiri Palika (sign in, or set up a new palika)
+npm test                    # unit and API tests (Vitest, real Postgres in PGlite)
 npm run typecheck
-npm run build          # static build in apps/web/dist
-npm run test:demo      # drives Chrome through the whole demo story (dev server must be running)
+npm run build               # static build in apps/web/dist
+npm run test:volunteer -- <demo password>   # Chrome end to end: enrol, offline, sync, PIN
+npm run test:palika -- <demo password>      # Chrome end to end: people, decisions, rounds, revoked phone, roles
+npm run test:public -- <demo password>      # Chrome end to end: counts only, and a missed-family report
 ```
 
-The hackathon demo runs entirely in the browser: no server, and fictional data only.
+Locally the API uses PGlite in `services/api/.data/` (stop `npm run dev` before re-running the seed). Set `DATABASE_URL` in `services/api/.env.local` to use Neon instead; never commit that file.
+
+**On a real phone:** the offline app and the PIN need HTTPS. Run `npm run dev -- --host` and open the laptop's address through an HTTPS tunnel (for example `cloudflared tunnel --url http://localhost:5173`), or use the Vercel deploy.
 
 Requirements: Node 24 or newer and npm 11 or newer.
+
+### Deploy (Vercel, one project)
+
+Import the **repository root** as one Vercel project. `vercel.json` runs `npm run build:vercel`, which writes the Build Output API folder: the three apps as static files and the API as one Node function at `/api`, all on one HTTPS address.
+
+| Setting | Value |
+|---|---|
+| Root directory | `./` (the repository root), framework preset **Other** |
+| `DATABASE_URL` | The Neon connection string (the same as `services/api/.env.local`) |
+| `SETUP_CODE` | A long phrase only your team knows. It is needed once, at `/palika/` → "Setting up a new palika". Without it, setup stays closed |
+
+`npm run build:vercel` also works locally. Run the function against Neon with `node --env-file=services/api/.env.local` to check it before deploying.
 
 ## Design
 
 - **Figma:** [Junkiri — Design System & Prototype](https://www.figma.com/design/yyt7wnqUeRzgwLFZS2FM4N). Present the **Website — Home** page to try the interactive prototype (flows "Junkiri — desktop" and "Junkiri — mobile").
 - **Rules and components:** [packages/ui/README.md](packages/ui/README.md).
+- **Demo script:** [docs/demo-script.md](docs/demo-script.md).
 - **Project report:** `Junkiri-project-report.pdf` (kept outside the repo).
 
 ## Working with AI agents

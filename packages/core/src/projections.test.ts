@@ -3,7 +3,7 @@ import { makeEvent, type EventContext, type JunkiriEvent } from "./events";
 import { ACTORS, buildNamuna, detailsFrom, LIVE_DEMO, NEXT_ROUND_SHORTAGE, PALIKA_ID } from "./fixtures/namuna";
 import { seededRandom } from "./ids";
 import { publicTotals } from "./privacy";
-import { activeFamilies, decisionQueue, planRound, project, wardTotals } from "./projections";
+import { activeFamilies, decisionQueue, planRound, project, wardTotals, pairKey } from "./projections";
 import type { Actor } from "./types";
 
 const ctx = (actor: Actor, minute: number): EventContext => ({
@@ -70,6 +70,19 @@ describe("live demo", () => {
     expect(plan.shortage).toEqual(NEXT_ROUND_SHORTAGE);
     // Duplicates waste stock: the shortage was bigger before they were settled.
     expect(before.food).toBeGreaterThan(plan.shortage.food);
+  });
+
+  it("a duplicate decision can be undone: both records return and the pair is asked again", () => {
+    const { events } = buildNamuna();
+    const state0 = project(events);
+    const pair = state0.duplicates[0]!;
+    const before = activeFamilies(state0).length;
+    const merged = [...events, makeEvent(ctx(ACTORS.kamala, 10), "duplicate.resolved", null, { a: pair.a, b: pair.b, outcome: "same", keep: pair.a })];
+    expect(activeFamilies(project(merged))).toHaveLength(before - 1);
+    const undone = project([...merged, makeEvent(ctx(ACTORS.kamala, 11), "duplicate.reopened", null, { a: pair.a, b: pair.b })]);
+    expect(activeFamilies(undone)).toHaveLength(before);
+    expect(undone.duplicates.map((p) => pairKey(p.a, p.b))).toContain(pairKey(pair.a, pair.b));
+    expect(undone.families.get(pair.b)!.history.length).toBe(state0.families.get(pair.b)!.history.length + 2);
   });
 
   it("serves families with the most need first", () => {

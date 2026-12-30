@@ -1,11 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { en, type MessageKey } from "./en";
-import { ne } from "./ne";
+import { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
 
-export type Lang = "en" | "ne";
-export type { MessageKey };
+export { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
+export { replySms, smsItems, tokenSms, type SmsItems, type SmsReply } from "./sms";
 
-const MESSAGES: Record<Lang, Record<MessageKey, string>> = { en, ne };
 const STORAGE_KEY = "junkiri.lang";
 
 function readStoredLang(): Lang | null {
@@ -17,28 +15,6 @@ function readStoredLang(): Lang | null {
   }
 }
 
-export function translate(lang: Lang, key: MessageKey, vars?: Record<string, string | number>): string {
-  let text = MESSAGES[lang][key] ?? MESSAGES.en[key];
-  if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
-  return text;
-}
-
-export function formatNumber(lang: Lang, n: number): string {
-  return lang === "ne" ? new Intl.NumberFormat("ne-NP", { numberingSystem: "deva" }).format(n) : String(n);
-}
-
-// Shown in Nepal time (UTC+05:45) whatever the device clock says.
-export function formatTime(lang: Lang, iso: string): string {
-  return new Intl.DateTimeFormat(lang === "ne" ? "ne-NP" : "en-GB", {
-    timeZone: "Asia/Kathmandu",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    ...(lang === "ne" ? { numberingSystem: "deva" } : {}),
-  }).format(new Date(iso));
-}
-
 interface I18n {
   lang: Lang;
   setLang: (l: Lang) => void;
@@ -46,6 +22,9 @@ interface I18n {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   n: (value: number) => string;
   time: (iso: string) => string;
+  date: (iso: string) => string;
+  // Ids and codes: the reader's digits, never grouped.
+  digits: (value: number | string) => string;
 }
 
 const I18nContext = createContext<I18n | null>(null);
@@ -79,6 +58,8 @@ export function I18nProvider({ children, initial = "en" }: { children: ReactNode
       t: (key, vars) => translate(lang, key, vars),
       n: (v) => formatNumber(lang, v),
       time: (iso) => formatTime(lang, iso),
+      date: (iso) => formatDate(lang, iso),
+      digits: (v) => formatDigits(lang, v),
     }),
     [lang, setLang],
   );

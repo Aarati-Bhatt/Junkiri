@@ -24,11 +24,44 @@ class AccountDB extends Dexie {
   rejected!: Table<Rejected, string>;
   meta!: Table<Meta, string>;
   constructor(name: string) {
+<<<<<<< HEAD
     super(name);
     this.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
   }
 }
 
+=======
+    // No auto-open: after sign-out, a late query must fail rather than quietly
+    // recreate the deleted database.
+    super(name, { autoOpen: false });
+    this.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
+    // Version 2: copies pulled before the server redacted phone data (forVolunteer)
+    // are dropped and pulled again. Records not yet sent stay.
+    this.version(2).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" }).upgrade(async (tx) => {
+      await tx.table("events").filter((e: JunkiriEvent) => e.seq !== undefined).delete();
+      await tx.table("meta").delete("cursor");
+    });
+  }
+}
+
+const dbName = (account: string) => `junkiri.${account}`;
+const SIGNED_OUT = "signed-out";
+
+/**
+ * Removes everything this account stored on the device, without unlocking it,
+ * and tells every open tab of the account to stop. Used when the server says
+ * the phone was revoked, and for "use a new code".
+ */
+export async function wipeAccount(account: string): Promise<void> {
+  if (typeof BroadcastChannel !== "undefined") {
+    const ch = new BroadcastChannel(dbName(account));
+    ch.postMessage(SIGNED_OUT);
+    ch.close();
+  }
+  await Dexie.delete(dbName(account));
+}
+
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 export interface SyncStatus {
   online: boolean;
   syncing: boolean;
@@ -61,6 +94,11 @@ export class SyncEngine {
   private backoff = 0;
   private channel: BroadcastChannel | null = null;
   private started = false;
+<<<<<<< HEAD
+=======
+  // Set once this engine's account was signed out or wiped; late work is skipped.
+  private closed = false;
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 
   constructor(
     readonly account: string,
@@ -68,10 +106,22 @@ export class SyncEngine {
     private api: Api,
     private opts: { intervalMs?: number; onSignedOut?: () => void } = {},
   ) {
+<<<<<<< HEAD
     this.db = new AccountDB(`junkiri.${account}`);
     if (typeof BroadcastChannel !== "undefined") {
       this.channel = new BroadcastChannel(`junkiri.${account}`);
       this.channel.onmessage = () => void this.refresh();
+=======
+    this.db = new AccountDB(dbName(account));
+    // A failed open surfaces on the first query; a sign-out may close it first.
+    this.db.open().catch(() => undefined);
+    if (typeof BroadcastChannel !== "undefined") {
+      this.channel = new BroadcastChannel(dbName(account));
+      this.channel.onmessage = (m: MessageEvent) => {
+        if (m.data === SIGNED_OUT) this.endedElsewhere();
+        else if (!this.closed) void this.refresh().catch(() => undefined);
+      };
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     }
   }
 
@@ -87,6 +137,7 @@ export class SyncEngine {
   }
 
   async refresh(): Promise<void> {
+<<<<<<< HEAD
     const lastSync = await this.db.meta.get("lastSyncAt");
     this.status.outbox = await this.db.outbox.count();
     this.status.rejected = await this.db.rejected.count();
@@ -100,6 +151,29 @@ export class SyncEngine {
 
   rejectedEvents(): Promise<Rejected[]> {
     return this.db.rejected.toArray();
+=======
+    if (this.closed) return;
+    try {
+      const lastSync = await this.db.meta.get("lastSyncAt");
+      this.status.outbox = await this.db.outbox.count();
+      this.status.rejected = await this.db.rejected.count();
+      this.status.lastSyncAt = lastSync ? String(lastSync.value) : null;
+    } catch (e) {
+      // Signed out while reading: the database is gone on purpose.
+      if (this.closed) return;
+      throw e;
+    }
+    this.emit(false);
+  }
+
+  // An ended engine holds nothing: a late read returns empty instead of failing.
+  events(): Promise<JunkiriEvent[]> {
+    return this.closed ? Promise.resolve([]) : this.db.events.toArray();
+  }
+
+  rejectedEvents(): Promise<Rejected[]> {
+    return this.closed ? Promise.resolve([]) : this.db.rejected.toArray();
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
   }
 
   async dismissRejected(id: string): Promise<void> {
@@ -125,6 +199,10 @@ export class SyncEngine {
 
   // Runs one full sync. If called while a sync runs, one more follows it.
   sync(): Promise<void> {
+<<<<<<< HEAD
+=======
+    if (this.closed) return Promise.resolve();
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     if (this.running) {
       this.again = true;
       return this.running;
@@ -216,7 +294,11 @@ export class SyncEngine {
       window.addEventListener("focus", this.wake);
       document.addEventListener("visibilitychange", this.wake);
     }
+<<<<<<< HEAD
     void this.refresh().then(() => this.sync());
+=======
+    void this.refresh().then(() => this.sync()).catch(() => undefined);
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
   }
 
   stop(): void {
@@ -230,10 +312,44 @@ export class SyncEngine {
     }
   }
 
+<<<<<<< HEAD
   // Sign-out on a shared computer: nothing of this account stays behind.
   async destroy(): Promise<void> {
     this.stop();
     this.channel?.close();
+=======
+  // Another tab signed out or wiped this account: stop at once, touch nothing.
+  private endedElsewhere(): void {
+    if (this.status.signedOut) return;
+    this.closed = true;
+    this.stop();
+    this.channel?.close();
+    this.channel = null;
+    this.db.close();
+    this.status.signedOut = true;
+    this.emit(false);
+    this.opts.onSignedOut?.();
+  }
+
+  // After the server reset its copy (the demo palika only): forget this device's
+  // copy and its cursor, but stay signed in and tell no other tab to sign out.
+  async forget(): Promise<void> {
+    this.closed = true;
+    this.stop();
+    await this.db.transaction("rw", [this.db.events, this.db.outbox, this.db.rejected, this.db.meta], async () => {
+      await Promise.all([this.db.events.clear(), this.db.outbox.clear(), this.db.rejected.clear(), this.db.meta.clear()]);
+    });
+    this.db.close();
+  }
+
+  // Sign-out on a shared computer: nothing of this account stays behind, in any tab.
+  async destroy(): Promise<void> {
+    this.closed = true;
+    this.stop();
+    this.channel?.postMessage(SIGNED_OUT);
+    this.channel?.close();
+    this.channel = null;
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     this.db.close();
     await Dexie.delete(this.db.name);
   }

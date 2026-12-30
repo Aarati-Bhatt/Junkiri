@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "./ids";
-import { checkCharacter, generateToken, parseToken, TOKEN_ALPHABET } from "./tokens";
+import { checkCharacter, generateToken, parseToken, readTokenQr, tokenQrText, TOKEN_ALPHABET } from "./tokens";
 
 describe("token codes", () => {
   it("are ABC-DEF with only unambiguous characters", () => {
@@ -48,5 +48,24 @@ describe("token codes", () => {
 
   it("compute a stable check character", () => {
     expect(checkCharacter("HKM37")).toBe(checkCharacter("HKM37"));
+  });
+});
+
+describe("token QR codes", () => {
+  it("round-trip a code and stay within the QR alphanumeric set", () => {
+    const code = generateToken(seededRandom(7));
+    const text = tokenQrText(code);
+    expect(text).toMatch(/^[0-9A-Z $%*+\-./:]+$/);
+    expect(text).not.toMatch(/http|\//i);
+    expect(readTokenQr(text)).toEqual({ ok: true, code });
+    expect(readTokenQr(` ${text.toLowerCase()} `)).toEqual({ ok: true, code });
+  });
+
+  it("tell a damaged token apart from a QR that is not ours", () => {
+    const code = generateToken(seededRandom(8)).replace("-", "");
+    const other = code[0] === "A" ? "B" : "A";
+    expect(readTokenQr(`JK1:${other}${code.slice(1)}`)).toEqual({ ok: false, reason: "check" });
+    expect(readTokenQr("https://example.com/pay")).toBeNull();
+    expect(readTokenQr(code)).toBeNull();
   });
 });

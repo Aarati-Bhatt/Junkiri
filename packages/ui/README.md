@@ -48,7 +48,9 @@ Self-host the fonts and subset them (Latin and Devanagari). Nepali needs more li
 | Firefly | `4:26` | `<Firefly status size />` | Statuses: received (glows), token, nothing, removed, unlit (UI ring). Sizes: S, M, L |
 | Link | `18:114` | `<Link size>` | The only action style: a ring that lights up on hover or focus, plus a hairline rule |
 | Family | `18:199` | `<Family status ward />` | A firefly with a bilingual specimen label on hover, focus or tap. Never a name |
-| Wordmark | `5:12` | `<Wordmark />` | A lit firefly, जुनकिरी, and "Junkiri" |
+| Wordmark | `5:12` | `<Wordmark />` | The mark, जुनकिरी, and "Junkiri" |
+| Mark | (from `Illustration.png`) | `<Mark size lit flutter title />` | The firefly illustration as a vector in the `--mark-*` tokens (body, edge, limb, wing, vein, eye, lantern, lantern core; both themes). `lit` (0 to 1) is how much of the lantern glows, and when it rises after the first render the lantern flares once. `flutter` beats the wings. Decorative unless given a `title`. Static copy for favicons and print: `apps/web/public/icons/junkiri.svg`. The PNG app icons in that folder are rendered from it |
+| Icon | (none) | `<Icon name size />` | Line icons. `food`, `tarp` and `hygiene` draw the relief items on the stock lines |
 | Masthead | `21:90` | `<Masthead />` | Plain-text navigation plus the language word (नेपाली / English) |
 | Relief night | `22:2565` | `<ReliefNight round />` | Public hero: 37 families across 5 wards and 3 rounds |
 | List over time | `23:3504` | `<ListOverTime step />` | Bajhang 463 → 97 → 33 |

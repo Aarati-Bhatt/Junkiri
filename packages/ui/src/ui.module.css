@@ -46,12 +46,14 @@
 }
 .family:hover .note, .family:focus-visible .note, .family[aria-expanded="true"] .note { opacity: 1; transform: translate(-50%, 0); }
 .noteWard { display: flex; gap: 8px; align-items: baseline; font-family: var(--font-body-alt); font-weight: 500; font-size: 15px; }
-.noteEn { display: block; font-size: 13px; line-height: 1.4; margin-top: 4px; font-family: "Anek Latin", sans-serif; }
-.noteNe { display: block; font-size: 13px; line-height: 1.5; color: var(--color-text-muted); font-family: "Anek Devanagari", sans-serif; }
+.noteEn { display: block; font-size: 13px; line-height: 1.4; margin-top: 4px; font-family: "Anek Latin Variable", sans-serif; }
+.noteNe { display: block; font-size: 13px; line-height: 1.5; color: var(--color-text-muted); font-family: "Anek Devanagari Variable", sans-serif; }
 .noteNothing { color: var(--color-status-nothing); }
 
 .wordmark { display: inline-flex; align-items: center; gap: var(--space-12); color: var(--color-text-primary); text-decoration: none; }
-.wordmarkNe { font-family: "Rozha One", serif; font-size: 28px; line-height: 1.2; }
+.wordmarkMark { margin: calc(var(--space-8) * -1) calc(var(--space-4) * -1) calc(var(--space-8) * -1) calc(var(--space-8) * -1); }
+/* The word, not the drawing, gives the wordmark its baseline, so it lines up with text beside it. */
+.wordmarkNe { align-self: baseline; font-family: "Rozha One", serif; font-size: 28px; line-height: 1.2; }
 .wordmarkEn { font-size: 13px; color: var(--color-text-muted); }
 
 /* App controls: square, large touch targets, no motion. */
@@ -66,10 +68,10 @@
 .block { width: 100%; }
 .action:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.field { display: grid; gap: 4px; }
+.field { display: grid; gap: 4px; min-width: 0; }
 .fieldLabel { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
 .input {
-  width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-border-strong);
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-border-strong);
   background: transparent; font-size: 17px; border-radius: 0;
 }
 .input:focus-visible { outline: none; border-bottom: 2px solid var(--color-text-primary); }
@@ -79,8 +81,25 @@
 .choice { display: flex; align-items: center; gap: var(--space-12); min-height: 48px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); cursor: pointer; }
 .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .box { width: 22px; height: 22px; flex: none; border: 1.5px solid var(--color-border-strong); display: grid; place-items: center; }
-.box::after { content: ""; width: 12px; height: 12px; background: var(--color-text-primary); transform: scale(0); transition: transform 0.12s; }
+.box::after { content: ""; width: 12px; height: 12px; background: var(--color-text-primary); transform: scale(0); }
 .choice input:checked + .box::after { transform: scale(1); }
 .choice input:focus-visible + .box { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
 .choiceLabel { flex: 1; }
 .choiceAside { font-family: var(--font-mono); color: var(--color-text-secondary); }
+
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-top: 1px solid var(--color-border-subtle); }
+.stepperLabel { flex: 1; }
+.stepperControls { display: flex; align-items: center; }
+.stepperBtn { width: 48px; height: 48px; border: 1px solid var(--color-border-strong); background: transparent; font-size: 22px; line-height: 1; cursor: pointer; }
+.stepperBtn:disabled { opacity: 0.35; cursor: default; }
+.stepperValue { width: 48px; text-align: center; font-family: var(--font-mono); font-size: 18px; }
+
+/* Install this app */
+.install { display: grid; gap: var(--space-8); justify-items: start; }
+.installLabel { display: inline-flex; align-items: center; gap: var(--space-8); }
+.installNote { font-size: 13px; color: var(--color-text-muted); }
+.installHow { display: grid; gap: var(--space-8); font-size: 14px; color: var(--color-text-secondary); }
+.installHow summary { display: inline-flex; align-items: center; gap: var(--space-8); min-height: 44px; cursor: pointer; font-weight: 600; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--color-border-strong); }
+.installHow summary::-webkit-details-marker { display: none; }
+.installHow summary:focus-visible { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+.installHow p { margin: 0; max-width: 34em; }

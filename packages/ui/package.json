@@ -8,7 +8,15 @@
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {
-    "react": "19.3.1",
-    "@junkiri/i18n": "0.0.0"
+    "@fontsource-variable/anek-devanagari": "6.0.0",
+    "@fontsource-variable/anek-latin": "6.0.1",
+    "@fontsource/gloock": "6.0.0",
+    "@fontsource/ibm-plex-mono": "6.0.1",
+    "@fontsource/rozha-one": "6.0.0",
+    "@junkiri/i18n": "0.0.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "react-dom": "19.3.1"
   }
 }

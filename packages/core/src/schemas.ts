@@ -23,19 +23,44 @@ export const familyDetailsSchema = z.object({
   consent: z.boolean().optional(),
 });
 
+const count = z.number().int().min(0).max(10_000_000);
+const responseDetails = z.object({
+  hazard: z.enum(["flood", "landslide", "fire", "other"]),
+  startedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)), "startedOn must be a date"),
+  wards: z.array(ward).min(1).max(40).refine((w) => new Set(w).size === w.length, "wards must not repeat"),
+  source: z.object({
+    kind: z.enum(["bipad", "dhm", "committee", "other"]),
+    reference: z.string().trim().max(160),
+    bipad: z.object({
+      id: z.number().int().min(1),
+      title: z.string().max(300),
+      titleNe: z.string().max(300),
+      incidentOn: z.string().max(40),
+      loss: z.object({ deaths: count, missing: count, injured: count, familiesAffected: count, familiesEvacuated: count, familiesRelocated: count, housesDestroyed: count, housesDamaged: count }).nullable(),
+      fetchedAt: z.string().max(40),
+    }).nullable(),
+  }).refine((s) => (s.kind === "bipad" ? s.bipad !== null : s.reference.length > 0), "an official source needs a BIPAD incident or a reference"),
+});
+
 const payloads = {
   "family.registered": z.object({ familyId: id, details: familyDetailsSchema.refine((d) => d.consent === true, "consent is required") }),
   "family.updated": z.object({ familyId: id, changes: familyDetailsSchema.partial().omit({ ward: true }) }),
   "family.confirmed": z.object({ familyId: id }),
   "duplicate.resolved": z.object({ a: id, b: id, outcome: z.enum(["same", "different"]), keep: id.nullable() }),
+  "duplicate.reopened": z.object({ a: id, b: id }),
   "family.removed": z.object({ familyId: id, category: z.enum(["moved_away", "not_affected", "duplicate_entry", "other"]), reason: z.string().trim().min(1).max(300) }),
   "family.restored": z.object({ familyId: id }),
   "stock.received": z.object({ items: items.partial(), source: z.string().trim().min(1).max(120) }),
   "token.issued": z.object({ code: z.string().regex(/^[2-9A-HJKMNP-Z]{3}-[2-9A-HJKMNP-Z]{3}$/), familyId: id, roundId: id, items, place: z.string().max(120), window: z.string().max(120), channel: z.enum(["sms", "paper"]) }),
   "token.redeemed": z.object({ code: z.string().max(10), familyId: id }),
   "token.followed_up": z.object({ code: z.string().max(10), laterEventId: id }),
+  "token.printed": z.object({ code: z.string().max(10) }),
   "missed.reported": z.object({ reportId: id, ward, head: z.string().trim().min(1).max(120), phone: z.string().trim().max(24).nullable(), tole: z.string().trim().max(80), note: z.string().trim().max(500) }),
   "missed.resolved": z.object({ reportId: id, outcome: z.enum(["registered", "not_found", "already_listed"]), familyId: id.nullable() }),
+  "response.opened": z.object({ responseId: id, details: responseDetails }),
+  "response.updated": z.object({ responseId: id, details: responseDetails }),
+  "response.closed": z.object({ responseId: id, reason: z.string().trim().min(1).max(300) }),
+  "response.reopened": z.object({ responseId: id }),
 } satisfies Record<EventType, z.ZodType>;
 
 const envelope = z.object({
@@ -61,14 +86,20 @@ const ACTION_FOR: Record<EventType, Action | null> = {
   "family.updated": "update_family",
   "family.confirmed": "confirm_family",
   "duplicate.resolved": "resolve_duplicate",
+  "duplicate.reopened": "resolve_duplicate",
   "family.removed": "remove_family",
   "family.restored": "restore_family",
   "stock.received": "record_stock",
   "token.issued": "issue_tokens",
   "token.redeemed": "redeem_token",
   "token.followed_up": "follow_up_conflict",
+  "token.printed": "issue_tokens",
   "missed.reported": null, // only the public form, through the server
   "missed.resolved": "answer_missed",
+  "response.opened": "manage_response",
+  "response.updated": "manage_response",
+  "response.closed": "manage_response",
+  "response.reopened": "manage_response",
 };
 
 export interface Scope {
@@ -83,6 +114,9 @@ export function authorize(e: Incoming, scope: Scope, can: (role: Role, a: Action
   const action = ACTION_FOR[e.type];
   if (!action || !can(scope.role, action)) return `${scope.role} may not ${e.type}`;
   if (ward !== null && scope.wards && !scope.wards.includes(ward)) return `ward ${ward} is outside this account's wards`;
+  // Ward-scoped roles may not send ward-less events, apart from stock. The
+  // response.* events are palika-wide on purpose, so only roles with every
+  // ward (palika officer, admin) hold manage_response.
   if (ward === null && scope.wards && e.type !== "stock.received") return "unknown family or ward";
   return null;
 }

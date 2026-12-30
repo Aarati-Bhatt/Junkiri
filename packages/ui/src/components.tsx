@@ -1,5 +1,6 @@
 import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { translate, formatNumber } from "@junkiri/i18n";
+import { Mark } from "./Mark";
 import s from "./ui.module.css";
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
@@ -68,7 +69,7 @@ export function Family({ status, ward, size, delayMs, style }: { status: keyof t
 export function Wordmark({ href }: { href?: string }) {
   const body = (
     <>
-      <Firefly status="received" size="s" />
+      <Mark size={40} className={s.wordmarkMark} />
       <span className={s.wordmarkNe}>जुनकिरी</span>
       <span className={s.wordmarkEn}>Junkiri</span>
     </>
@@ -112,5 +113,20 @@ export function Choice({ type, name, checked, onChange, children, aside }: Choic
       <span className={s.choiceLabel}>{children}</span>
       {aside !== undefined && <span className={s.choiceAside}>{aside}</span>}
     </label>
+  );
+}
+
+// Number input with large − and + targets, for counts on a phone.
+export function Stepper({ label, value, onChange, min = 0, max = 40 }: { label: string; value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const id = useId();
+  return (
+    <div className={s.stepper}>
+      <span className={s.stepperLabel} id={id}>{label}</span>
+      <div className={s.stepperControls} role="group" aria-labelledby={id}>
+        <button type="button" className={s.stepperBtn} aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+        <output className={s.stepperValue} aria-live="polite">{value}</output>
+        <button type="button" className={s.stepperBtn} aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+      </div>
+    </div>
   );
 }

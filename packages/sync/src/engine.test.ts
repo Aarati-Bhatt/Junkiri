@@ -4,8 +4,14 @@ import Dexie from "dexie";
 import { createApp } from "@junkiri/api";
 import { pgliteDb } from "@junkiri/api/db";
 import { migrate } from "@junkiri/api/migrations";
+<<<<<<< HEAD
 import { makeEvent, namuna, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
 import { SyncEngine } from "./engine";
+=======
+import { makeEvent, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
+import * as namuna from "@junkiri/core/fixtures";
+import { SyncEngine, wipeAccount } from "./engine";
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 import { createApi, type FetchLike } from "./http";
 
 // The real API in-process on PGlite; the engine talks to it through a fetch
@@ -106,4 +112,46 @@ describe("sync engine against the real API", () => {
     await phone.destroy();
     expect(await Dexie.exists(name)).toBe(false);
   });
+<<<<<<< HEAD
+=======
+
+  it("signing out in one tab ends the other tabs too, and nothing is downloaded again", async () => {
+    const tabA = await volunteer("Two tabs", [3]);
+    await tabA.append([register("sarita", "fam-t", 3)]);
+    let ended = false;
+    const tabB = new SyncEngine(tabA.account, "same-token", api, { intervalMs: 60_000, onSignedOut: () => { ended = true; } });
+    await tabB.refresh();
+    await tabA.destroy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ended).toBe(true);
+    await tabB.sync(); // a late timer in the other tab must not bring the data back
+    expect(await Dexie.exists(tabA.db.name)).toBe(false);
+  });
+
+  it("drops copies pulled before redaction and pulls them again, keeping unsent records", async () => {
+    const account = "old.phone.v1";
+    const v1 = new Dexie(`junkiri.${account}`);
+    v1.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
+    const pulled = { ...register("dipak", "fam-old", 3), seq: 5 };
+    const unsent = register("sarita", "fam-new", 3);
+    await v1.table("events").bulkPut([pulled, unsent]);
+    await v1.table("outbox").put(unsent);
+    await v1.table("meta").put({ key: "cursor", value: 5 });
+    v1.close();
+    const engine = new SyncEngine(account, "token", api, { intervalMs: 60_000 });
+    const ids = (await engine.events()).map((e) => e.id);
+    expect(ids).toEqual([unsent.id]);
+    expect(await engine.db.meta.get("cursor")).toBeUndefined();
+    expect(await engine.db.outbox.count()).toBe(1);
+    await engine.destroy();
+  });
+
+  it("wipes a locked phone without an engine", async () => {
+    const phone = await volunteer("Locked phone", [3]);
+    await phone.append([register("sarita", "fam-l", 3)]);
+    phone.stop();
+    await wipeAccount(phone.account);
+    expect(await Dexie.exists(phone.db.name)).toBe(false);
+  });
+>>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 });

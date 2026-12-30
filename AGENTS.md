@@ -43,29 +43,34 @@ Breaking any of these is a bug, even when tests pass.
 | Path | What | Read before changing |
 |---|---|---|
 | `apps/volunteer` | Offline PWA for volunteers | `apps/volunteer/AGENTS.md` |
-| `apps/office` | Console for ward, palika and partner staff | `apps/office/AGENTS.md` |
+| `apps/palika` | Console for ward, palika and partner staff | `apps/palika/AGENTS.md` |
 | `apps/public` | Public website and live public count | `apps/public/AGENTS.md` |
 | `apps/authority` | District and province dashboard (phase 3) | `apps/authority/AGENTS.md` |
-| `apps/web` | Vite host. Serves every surface from one origin (`/`, `/volunteer/`, `/office/`, `/demo/`) | this file |
+| `apps/web` | Vite host. Serves every surface from one origin (`/`, `/volunteer/`, `/palika/`) | this file |
 | `services/api` | Sync, auth, public totals, SMS | `services/api/AGENTS.md` |
 | `packages/core` | Domain logic, pure TypeScript | `packages/core/AGENTS.md` |
 | `packages/sync` | On-device store, outbox, sync client | `packages/sync/AGENTS.md` |
 | `packages/ui` | Tokens and components from Figma | `packages/ui/AGENTS.md` |
 | `packages/i18n` | English and Nepali copy | `packages/i18n/AGENTS.md` |
 
-Dependency direction: `apps/*` → `packages/ui`, `packages/i18n`, `packages/sync` → `packages/core`. `services/api` → `packages/core`. **`packages/core` imports nothing from the other workspaces**, and nothing imports from `apps/*`.
+Dependency direction: `apps/*` → `packages/ui`, `packages/i18n`, `packages/sync` → `packages/core`. `services/api` → `packages/core`, plus the React-free `@junkiri/i18n/text` and `@junkiri/i18n/sms` entries for SMS wording. **`packages/core` imports nothing from the other workspaces**, and nothing imports from `apps/*`.
 
 ## 3. Commands
 
 ```bash
 npm install
-npm run dev          # web host with every surface
+npm run seed:demo    # fictional demo palika in the local database (stop dev first)
+npm run demo:remove  # remove the demo palikas and demo accounts again (stop dev first)
+npm run dev          # API (:8787) and every app (:5173) together
 npm run typecheck    # TypeScript 7, whole repo
-npm test             # Vitest, all workspaces
+npm test             # Vitest, all workspaces (API tests use a real Postgres in PGlite)
 npm run build        # static build
+npm run test:volunteer -- <demo password>   # Chrome end to end, volunteer app (needs dev + seed)
+npm run test:palika -- <demo password>      # Chrome end to end, palika console and phone (needs dev + seed; resets the demo first, so it can run again)
+npm run test:public -- <demo password>      # Chrome end to end, public page and a missed-family report (needs dev + seed)
 ```
 
-Lint and Playwright are not set up yet (deadline scope). Update this section in the same change if commands change.
+Lint and Playwright are not set up yet (deadline scope); the two Chrome checks use puppeteer-core. Update this section in the same change if commands change.
 
 Run `typecheck` and the tests for every workspace you touched before you say a change is done. Report failures as they are, with the output.
 
