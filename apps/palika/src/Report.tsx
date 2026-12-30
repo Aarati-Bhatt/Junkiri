@@ -14,7 +14,7 @@ const CATS: RemovalCategory[] = ["moved_away", "not_affected", "duplicate_entry"
 // not apply the small-ward rule, so it is not the district's copy. Counts only (core's
 // situationReport), so printing it records nothing about any family.
 export function Report({ ctx }: { ctx: Ctx }) {
-  const { t, n, time, date, lang } = useI18n();
+  const { t, n, time, date, dual, lang } = useI18n();
   const sourceText = useSourceText();
   const now = new Date();
   const r = situationReport(ctx.state, { wardCount: ctx.session.palika.wards, now, ...(ctx.wards ? { wards: ctx.wards } : {}) });
@@ -55,12 +55,12 @@ export function Report({ ctx }: { ctx: Ctx }) {
       {r.response && (
         <section className={s.repGrid}>
           <div>
-            <h2 className={s.subTitle}>{t("p.resp.headline", { hazard: t(`hazard.${r.response.details.hazard}`), date: date(r.response.details.startedOn) })}</h2>
+            <h2 className={s.subTitle}>{t("p.resp.headline", { hazard: t(`hazard.${r.response.details.hazard}`), date: dual(r.response.details.startedOn) })}</h2>
             <dl className={s.repList}>
               <div className={s.repRow}><dt>{t("p.resp.wards")}</dt><dd>{r.response.details.wards.map((w) => n(w)).join(", ")}</dd></div>
               <div className={s.repRow}><dt>{t("p.resp.source")}</dt><dd className={s.respSource}>{sourceText(r.response.details)}</dd></div>
             </dl>
-            {r.response.closedAt && <p className={s.secondary}>{t("pi.resp.closed", { date: date(r.response.closedAt) })}</p>}
+            {r.response.closedAt && <p className={s.secondary}>{t("pi.resp.closed", { date: dual(r.response.closedAt) })}</p>}
           </div>
           {r.response.details.source.bipad?.loss && (
             <div>

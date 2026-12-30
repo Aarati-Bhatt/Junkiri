@@ -37,7 +37,7 @@ export function LossList({ loss }: { loss: BipadLoss }) {
 }
 
 export function ResponseCard({ ctx }: { ctx: Ctx }) {
-  const { t, n, time, date } = useI18n();
+  const { t, n, time, date, dual } = useI18n();
   const sourceText = useSourceText();
   const r = currentResponse(ctx.state);
   const may = ctx.may("manage_response");
@@ -87,7 +87,7 @@ export function ResponseCard({ ctx }: { ctx: Ctx }) {
   return (
     <section className={s.card} aria-labelledby="resp-title">
       {dash.responseDay !== null && <span className={s.respDay}>{t("p.dash.day", { n: n(dash.responseDay) })}</span>}
-      <h2 className={s.cardTitle} id="resp-title">{t("p.resp.headline", { hazard: t(`hazard.${d.hazard}`), date: date(d.startedOn) })}</h2>
+      <h2 className={s.cardTitle} id="resp-title">{t("p.resp.headline", { hazard: t(`hazard.${d.hazard}`), date: dual(d.startedOn) })}</h2>
       <dl className={s.repList}>
         <div className={s.repRow}><dt>{t("p.resp.wards")}</dt><dd>{d.wards.map((w) => n(w)).join(", ")}</dd></div>
         <div className={s.repRow}>

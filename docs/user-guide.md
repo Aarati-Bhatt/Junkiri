@@ -201,7 +201,7 @@ Junkiri records **which disaster** the relief is for and **on whose word**. The 
 
 ### Open a response
 1. **Today** → **Open a response**.
-2. Choose the **Disaster** (flood, landslide, earthquake, fire, windstorm, cold wave, other) and the date it **Started on**.
+2. Choose the **Disaster** (flood, landslide, earthquake, fire, windstorm, cold wave, other) and the date it **Started on**. The date is shown in Bikram Sambat as well (for example *11 Poush 2083 BS*).
 3. Tick the **Wards affected**.
 4. Choose the **Official source**:
    - **BIPAD Portal incident**: press **Find on BIPAD**. Junkiri lists the verified incidents of that kind in the palika's district, newest first, with the families affected. Choose **Link this incident**. If it is not listed, type the **BIPAD incident number** and press **Look up**.
