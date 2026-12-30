@@ -2,6 +2,7 @@ import { situationReport, type ItemCounts, type RemovalCategory } from "@junkiri
 import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { Action, Wordmark } from "@junkiri/ui";
 import type { Ctx } from "./context";
+import { districtCsv, saveCsv } from "./district-csv";
 import { LossList, useSourceText } from "./Response";
 import s from "./palika.module.css";
 
@@ -32,6 +33,13 @@ export function Report({ ctx }: { ctx: Ctx }) {
       <div className={`${s.buttons} ${s.noPrint}`}>
         <Action onClick={() => window.print()}>{t("p.rep.print")}</Action>
         <span className={s.secondary}>{t("p.rep.printHint")}</span>
+        {/* The district's copy is palika-wide, so only the palika office makes it. */}
+        {wide && (
+          <>
+            <Action variant="quiet" onClick={() => saveCsv(districtCsv(ctx.state, ctx.session.palika, lang, now), `junkiri-${ctx.session.palika.id}-district-${now.toISOString().slice(0, 10)}.csv`)}>{t("p.rep.csv")}</Action>
+            <span className={s.secondary}>{t("p.rep.csvHint")}</span>
+          </>
+        )}
       </div>
       <header className={s.repHead}>
         {/* The letterhead, on paper only: on screen the console header says it. */}
