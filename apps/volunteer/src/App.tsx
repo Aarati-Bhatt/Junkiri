@@ -200,6 +200,10 @@ function Main({ session, onEnd }: { session: Session; onEnd: (byServer: boolean)
   const emit = <T extends EventType>(type: T, ward: number, payload: Payloads[T]) =>
     makeEvent({ palikaId: session.palika.id, actor, now: () => new Date(), random: Math.random }, type, ward, payload) as JunkiriEvent;
   const done = (msg: string) => { setToast(msg); setScreen("home"); };
+  // In the demo palika, fetch the sample family while there is still signal, so
+  // "Fill demo family" works offline even before the app is cached. Other palikas never load it.
+  const isDemo = session.palika.id === DEMO_PALIKA;
+  useEffect(() => { if (isDemo) void import("@junkiri/core/fixtures").catch(() => undefined); }, [isDemo]);
 
   if (!sync.state || !sync.status) return <div className={s.app} />;
   return (

@@ -16,6 +16,12 @@ export function scrollToTop() {
   else scrollTo({ top: 0 });
 }
 
+// While a panel is open over the page, the page behind it holds still.
+export function holdScroll(hold: boolean) {
+  if (lenis) { if (hold) lenis.stop(); else lenis.start(); }
+  document.documentElement.style.overflow = hold ? "hidden" : "";
+}
+
 // Smooth scroll (Lenis), plus a slow drift on every [data-parallax] photo.
 export function useSmoothScroll() {
   useEffect(() => {

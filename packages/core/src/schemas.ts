@@ -25,7 +25,7 @@ export const familyDetailsSchema = z.object({
 
 const count = z.number().int().min(0).max(10_000_000);
 const responseDetails = z.object({
-  hazard: z.enum(["flood", "landslide", "fire", "other"]),
+  hazard: z.enum(["flood", "landslide", "earthquake", "fire", "windstorm", "coldwave", "other"]),
   startedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)), "startedOn must be a date"),
   wards: z.array(ward).min(1).max(40).refine((w) => new Set(w).size === w.length, "wards must not repeat"),
   source: z.object({

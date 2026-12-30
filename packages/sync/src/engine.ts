@@ -24,13 +24,6 @@ class AccountDB extends Dexie {
   rejected!: Table<Rejected, string>;
   meta!: Table<Meta, string>;
   constructor(name: string) {
-<<<<<<< HEAD
-    super(name);
-    this.version(1).stores({ events: "id, seq", outbox: "id", rejected: "id", meta: "key" });
-  }
-}
-
-=======
     // No auto-open: after sign-out, a late query must fail rather than quietly
     // recreate the deleted database.
     super(name, { autoOpen: false });
@@ -61,7 +54,6 @@ export async function wipeAccount(account: string): Promise<void> {
   await Dexie.delete(dbName(account));
 }
 
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 export interface SyncStatus {
   online: boolean;
   syncing: boolean;
@@ -94,11 +86,8 @@ export class SyncEngine {
   private backoff = 0;
   private channel: BroadcastChannel | null = null;
   private started = false;
-<<<<<<< HEAD
-=======
   // Set once this engine's account was signed out or wiped; late work is skipped.
   private closed = false;
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 
   constructor(
     readonly account: string,
@@ -106,12 +95,6 @@ export class SyncEngine {
     private api: Api,
     private opts: { intervalMs?: number; onSignedOut?: () => void } = {},
   ) {
-<<<<<<< HEAD
-    this.db = new AccountDB(`junkiri.${account}`);
-    if (typeof BroadcastChannel !== "undefined") {
-      this.channel = new BroadcastChannel(`junkiri.${account}`);
-      this.channel.onmessage = () => void this.refresh();
-=======
     this.db = new AccountDB(dbName(account));
     // A failed open surfaces on the first query; a sign-out may close it first.
     this.db.open().catch(() => undefined);
@@ -121,7 +104,6 @@ export class SyncEngine {
         if (m.data === SIGNED_OUT) this.endedElsewhere();
         else if (!this.closed) void this.refresh().catch(() => undefined);
       };
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     }
   }
 
@@ -137,21 +119,6 @@ export class SyncEngine {
   }
 
   async refresh(): Promise<void> {
-<<<<<<< HEAD
-    const lastSync = await this.db.meta.get("lastSyncAt");
-    this.status.outbox = await this.db.outbox.count();
-    this.status.rejected = await this.db.rejected.count();
-    this.status.lastSyncAt = lastSync ? String(lastSync.value) : null;
-    this.emit(false);
-  }
-
-  events(): Promise<JunkiriEvent[]> {
-    return this.db.events.toArray();
-  }
-
-  rejectedEvents(): Promise<Rejected[]> {
-    return this.db.rejected.toArray();
-=======
     if (this.closed) return;
     try {
       const lastSync = await this.db.meta.get("lastSyncAt");
@@ -173,7 +140,6 @@ export class SyncEngine {
 
   rejectedEvents(): Promise<Rejected[]> {
     return this.closed ? Promise.resolve([]) : this.db.rejected.toArray();
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
   }
 
   async dismissRejected(id: string): Promise<void> {
@@ -199,10 +165,7 @@ export class SyncEngine {
 
   // Runs one full sync. If called while a sync runs, one more follows it.
   sync(): Promise<void> {
-<<<<<<< HEAD
-=======
     if (this.closed) return Promise.resolve();
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     if (this.running) {
       this.again = true;
       return this.running;
@@ -294,11 +257,7 @@ export class SyncEngine {
       window.addEventListener("focus", this.wake);
       document.addEventListener("visibilitychange", this.wake);
     }
-<<<<<<< HEAD
-    void this.refresh().then(() => this.sync());
-=======
     void this.refresh().then(() => this.sync()).catch(() => undefined);
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
   }
 
   stop(): void {
@@ -312,12 +271,6 @@ export class SyncEngine {
     }
   }
 
-<<<<<<< HEAD
-  // Sign-out on a shared computer: nothing of this account stays behind.
-  async destroy(): Promise<void> {
-    this.stop();
-    this.channel?.close();
-=======
   // Another tab signed out or wiped this account: stop at once, touch nothing.
   private endedElsewhere(): void {
     if (this.status.signedOut) return;
@@ -349,7 +302,6 @@ export class SyncEngine {
     this.channel?.postMessage(SIGNED_OUT);
     this.channel?.close();
     this.channel = null;
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     this.db.close();
     await Dexie.delete(this.db.name);
   }
