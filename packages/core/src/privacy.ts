@@ -29,6 +29,8 @@ export interface PublicTotals {
   wards: PublicWard[];
   totals: { families: number; received: number; token: number; nothing: number; removed: number };
   stock: { received: ItemCounts; handedOver: ItemCounts; remaining: ItemCounts };
+  // How tokens reached families, palika-wide. Small counts are hidden (null).
+  tokens: { sms: number | null; paper: number | null };
   pointsTable: typeof POINTS_TABLE;
 }
 
@@ -75,12 +77,18 @@ export function publicTotals(state: State, palikaId: string, threshold = SMALL_W
   const sum = (k: "families" | "received" | "token" | "nothing" | "removed") => wards.reduce((s, w) => s + w[k], 0);
   const remaining = { ...state.stock.available };
   for (const k of Object.keys(remaining) as (keyof ItemCounts)[]) remaining[k] += state.stock.promised[k];
+  const byChannel = { sms: 0, paper: 0 };
+  for (const tk of state.tokens.values()) {
+    const f = state.families.get(tk.familyId);
+    if (f && !f.removal && !f.mergedInto) byChannel[tk.channel] += 1;
+  }
   return {
     palikaId,
     asOfSeq: state.lastSeq,
     wards,
     totals: { families: sum("families"), received: sum("received"), token: sum("token"), nothing: sum("nothing"), removed: sum("removed") },
     stock: { received: { ...state.stock.received }, handedOver: { ...state.stock.handedOver }, remaining },
+    tokens: { sms: suppress(byChannel.sms, threshold), paper: suppress(byChannel.paper, threshold) },
     pointsTable: POINTS_TABLE,
   };
 }
