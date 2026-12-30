@@ -287,7 +287,7 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
             </tbody>
           </table>
           <p className={s.muted}>{unit > 1 ? t("pi.stock.unit.many", { n: n(unit) }) : t("pi.stock.unit.one")}</p>
-          <Channels tokens={data.totals.tokens} />
+          {data.totals.tokens && <Channels tokens={data.totals.tokens} />}
         </div>
       </section>
 
