@@ -29,6 +29,7 @@ The strings themselves live in the Figma variable collection **Language**, mode 
 | Console demo tools | `p.demo.*` | 2026-12-30 | Is रिसेट understood, or is there a plainer word? |
 | SMS replies and console SMS screen | `sms.reply.*`, `p.nav.sms`, `p.sms.*` (incl. `p.sms.key.*`), `p.dec.missedSms` | 2026-12-30 | Families read the replies on basic phones, so check they are plain and polite. Is MISSED the right keyword, or should Nepali speakers send छुटेको (both work)? Each reply must stay within 2 SMS parts |
 | QR tokens, ward messages, situation report | `p.round.qrPreview`, `p.round.qrLabel`, `vol.ho.scan*`, `vol.ho.notOurs`, `vol.ho.noCamera`, `p.sms.kind.broadcast`, `p.sms.blocked.*`, `p.sms.bc.*`, `p.nav.report`, `p.rep.*` | 2026-12-30 | `p.rep.*` is printed for the palika chair: check it reads as a formal internal report. Is स्थिति प्रतिवेदन the usual term? `p.sms.bc.*` counts are phrased as "label: number" to avoid plurals |
+| Response and BIPAD | `office.hist.response.*`, `hazard.*`, `src.*`, `p.resp.*`, `pi.resp.*` | 2026-12-30 | Is प्रतिकार्य the usual word for a relief response, or is उद्धार तथा राहत कार्य clearer? Check the official names of DHM (जल तथा मौसम विज्ञान विभाग) and the committee. `pi.resp.*` is public |
 | SMS | `sms.token`, `sms.item.*` | 2026-12-29 | Shortened to fit 2 SMS parts (134 characters) |
 
 ## Sign-off log

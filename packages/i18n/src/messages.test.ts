@@ -32,3 +32,15 @@ describe("messages", () => {
     expect(sms.length).toBeLessThanOrEqual(134);
   });
 });
+
+describe("dates and ids", () => {
+  it("writes a day with Nepali month names and digits, whatever the browser knows", async () => {
+    const { formatDate, formatDigits } = await import("./text");
+    expect(formatDate("en", "2026-12-26")).toBe("26 Dec 2026");
+    expect(formatDate("ne", "2026-12-26")).toBe("२६ डिसेम्बर २०२६");
+    // Nepal time: 20:00 UTC on 31 Dec is already 1 January there.
+    expect(formatDate("en", "2026-12-31T20:00:00Z")).toBe("1 Jan 2027");
+    expect(formatDigits("ne", 93089)).toBe("९३०८९");
+    expect(formatDigits("en", 93089)).toBe("93089");
+  });
+});
