@@ -99,7 +99,8 @@ async function insertDemoEvents(q: Queryable) {
       [e.id, DEMO_PALIKA, e.type, e.wardId, JSON.stringify(actor), e.occurredAt, JSON.stringify(e.payload)]);
   }
   for (const x of EXTRA_DEMO_PALIKAS) {
-    for (const e of namuna.buildNamuna().events.filter(x.keep)) {
+    // Only the Namuna demo has a response; the others show counts alone.
+    for (const e of namuna.buildNamuna().events.filter((e) => x.keep(e) && !e.type.startsWith("response."))) {
       // Event ids are unique across palikas, so each copy gets its palika's prefix.
       await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, received_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $6, $7::jsonb)",
         [`${x.id}-${e.id}`, x.id, e.type, e.wardId, JSON.stringify(e.actor), e.occurredAt, JSON.stringify(e.payload)]);
