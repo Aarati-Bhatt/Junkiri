@@ -74,6 +74,64 @@ create index events_palika_ward_seq on events (palika_id, ward_id, seq);
 create index events_family on events (palika_id, (payload->>'familyId'));
 `,
   },
+  {
+    // SMS to and from families. No full phone numbers and no inbound text are
+    // kept here: the number comes from the event log at send time.
+    version: "002_sms",
+    sql: `
+create table sms_messages (
+  id text primary key,
+  palika_id text not null references palikas(id),
+  direction text not null check (direction in ('out', 'in')),
+  kind text not null check (kind in ('token', 'reply', 'status', 'missed', 'other')),
+  ward_id int,
+  family_id text,
+  token_code text,
+  to_masked text not null default '',
+  body text not null default '',
+  status text not null check (status in ('queued', 'sent', 'failed', 'blocked', 'received')),
+  provider text not null default '',
+  provider_ref text not null default '',
+  error text not null default '',
+  attempts int not null default 0,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+create index sms_messages_palika_created on sms_messages (palika_id, created_at desc);
+create unique index sms_messages_token_once on sms_messages (palika_id, token_code) where kind = 'token'
+`,
+  },
+  {
+    // Rate limits shared by every server instance. Keys are hashed: they hold
+    // IP addresses and phone numbers.
+    version: "003_rate_limits",
+    sql: `
+create table rate_limits (
+  key_hash text primary key,
+  window_start timestamptz not null,
+  n int not null
+)
+`,
+  },
+  {
+    // Each palika's own secret for its inbound SMS webhook, stored hashed.
+    version: "004_sms_keys",
+    sql: `alter table palikas add column sms_key_hash text`,
+  },
+  {
+    // Server secrets made once, when no environment variable gives them.
+    version: "005_app_secrets",
+    sql: `create table app_secrets (name text primary key, value text not null)`,
+  },
+  {
+    // Ward messages: who sent one (a staff user id) and which send it belongs to.
+    version: "006_sms_broadcast",
+    sql: `alter table sms_messages add column sent_by text;
+          alter table sms_messages add column broadcast_id text;
+          alter table sms_messages drop constraint sms_messages_kind_check;
+          alter table sms_messages add constraint sms_messages_kind_check check (kind in ('token', 'reply', 'status', 'missed', 'other', 'broadcast'));
+          create index sms_messages_broadcast on sms_messages (palika_id, broadcast_id) where broadcast_id is not null`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<string[]> {

@@ -25,7 +25,8 @@ These rules add to the root [AGENTS.md](../../AGENTS.md).
 7. **SMS:**
    - Rate-limit inbound messages per number.
    - A reply contains only the status of the token that was asked about.
-   - A Nepali reply has at most 2 parts (140 UCS-2 characters).
+   - A Nepali reply has at most 2 parts (134 UCS-2 characters), and every reply fits Sparrow's 160-character reply limit (`packages/i18n/src/sms.test.ts`).
+   - Never store or log a family's inbound text or full number. Demo palikas and `900…` numbers never reach a real provider.
 8. **Migrations are additive.** The events table is never altered destructively.
 9. **Secrets:**
    - Secrets come from the environment only.

@@ -39,6 +39,7 @@ async function clearDemo(q: Queryable) {
   await q.query("delete from sessions where user_id in (select id from users where palika_id = $1)", [DEMO_PALIKA]);
   await q.query("delete from devices where user_id in (select id from users where palika_id = $1)", [DEMO_PALIKA]);
   await q.query("delete from events where palika_id = any($1)", [DEMO_PALIKA_IDS]);
+  await q.query("delete from sms_messages where palika_id = any($1)", [DEMO_PALIKA_IDS]);
   await q.query("delete from users where palika_id = $1", [DEMO_PALIKA]);
   await q.query("delete from palikas where id = any($1)", [DEMO_PALIKA_IDS]);
 }
@@ -78,25 +79,50 @@ export async function seedDemo(db: Db, password: string) {
       codes[name] = code;
     }
 
-    // The fictional Namuna events, with actors pointed at the demo accounts.
-    const actorMap: Record<string, string> = { "u-sarita": ids.sarita, "u-dipak": ids.dipak, "u-kamala": ids.kamala, "u-gita": ids.gita, "u-ramesh": ids.ramesh };
-    for (const e of namuna.buildNamuna().events) {
-      const actor: Actor = { ...e.actor, userId: actorMap[e.actor.userId] ?? e.actor.userId };
-      await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, received_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $6, $7::jsonb)",
-        [e.id, DEMO_PALIKA, e.type, e.wardId, JSON.stringify(actor), e.occurredAt, JSON.stringify(e.payload)]);
-    }
-
     for (const x of EXTRA_DEMO_PALIKAS) {
       await q.query("insert into palikas (id, name_en, name_ne, district, wards, contact) values ($1, $2, $3, $4, $5, $6)",
         [x.id, x.nameEn, x.nameNe, "Kailali", x.wards, "Demo only. All families and people are fictional."]);
-      for (const e of namuna.buildNamuna().events.filter(x.keep)) {
-        // Event ids are unique across palikas, so each copy gets its palika's prefix.
-        await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, received_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $6, $7::jsonb)",
-          [`${x.id}-${e.id}`, x.id, e.type, e.wardId, JSON.stringify(e.actor), e.occurredAt, JSON.stringify(e.payload)]);
-      }
     }
+    await insertDemoEvents(q);
   });
   return { codes };
+}
+
+const DEMO_USER_IDS: Record<string, string> = { "u-sarita": "usr_demo_sarita", "u-dipak": "usr_demo_dipak", "u-kamala": "usr_demo_kamala", "u-gita": "usr_demo_gita", "u-ramesh": "usr_demo_ramesh" };
+
+// The fictional Namuna events, with actors pointed at the demo accounts, and the
+// public-only copies for the extra demo palikas.
+async function insertDemoEvents(q: Queryable) {
+  for (const e of namuna.buildNamuna().events) {
+    const actor: Actor = { ...e.actor, userId: DEMO_USER_IDS[e.actor.userId] ?? e.actor.userId };
+    await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, received_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $6, $7::jsonb)",
+      [e.id, DEMO_PALIKA, e.type, e.wardId, JSON.stringify(actor), e.occurredAt, JSON.stringify(e.payload)]);
+  }
+  for (const x of EXTRA_DEMO_PALIKAS) {
+    for (const e of namuna.buildNamuna().events.filter(x.keep)) {
+      // Event ids are unique across palikas, so each copy gets its palika's prefix.
+      await q.query("insert into events (id, palika_id, type, ward_id, actor, occurred_at, received_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $6, $7::jsonb)",
+        [`${x.id}-${e.id}`, x.id, e.type, e.wardId, JSON.stringify(e.actor), e.occurredAt, JSON.stringify(e.payload)]);
+    }
+  }
+}
+
+// "Reset demo data", from the console: the demo palikas' families, tokens and
+// messages go back to the start, and the accounts stay. Phones enrolled in the
+// demo are revoked, so none keeps a copy of a story that no longer exists
+// (they wipe themselves on next open). Fictional data only: real palikas are
+// never touched, which the palika ids guarantee.
+export async function resetDemoData(db: Db, keepSessionOf?: string): Promise<void> {
+  await db.tx(async (q) => {
+    await q.query("select pg_advisory_xact_lock(hashtext($1))", [DEMO_PALIKA]);
+    await q.query("delete from events where palika_id = any($1)", [DEMO_PALIKA_IDS]);
+    await q.query("delete from sms_messages where palika_id = any($1)", [DEMO_PALIKA_IDS]);
+    await q.query("update devices set revoked_at = now() where revoked_at is null and user_id in (select id from users where palika_id = $1)", [DEMO_PALIKA]);
+    // Other demo staff consoles hold the old story too: end their sessions, so
+    // they wipe their copy and sign in to the new one. The admin who reset stays.
+    await q.query("update sessions set revoked_at = now() where revoked_at is null and user_id in (select id from users where palika_id = $1) and user_id is distinct from $2", [DEMO_PALIKA, keepSessionOf ?? null]);
+    await insertDemoEvents(q);
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

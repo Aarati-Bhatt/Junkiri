@@ -8,6 +8,15 @@ import { migrate } from "./migrations";
 
 type Listener = (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
 
+// SMS settings: SMS_PROVIDER = simulator | sparrow | none. Default: the simulator
+// locally, none on a real database, so a real palika never sees fake "sent" rows.
+// Demo palikas always use the simulator.
+const smsConfig = () => ({
+  provider: process.env.SMS_PROVIDER || (process.env.DATABASE_URL ? "none" : "simulator"), sparrowToken: process.env.SPARROW_TOKEN, sparrowFrom: process.env.SPARROW_FROM,
+  inboundKey: process.env.SMS_INBOUND_KEY || undefined, lang: process.env.SMS_LANG,
+  number: process.env.SMS_NUMBER || undefined,
+});
+
 let ready: Promise<Listener> | null = null;
 
 // Connect and migrate once per warm instance, not per request.
@@ -18,7 +27,7 @@ function start(): Promise<Listener> {
     const db = await neonDb(url);
     await migrate(db);
     // Without SETUP_CODE, setup stays closed: nobody can create a palika.
-    const app = createApp(db, { setupCode: process.env.SETUP_CODE || undefined });
+    const app = createApp(db, { setupCode: process.env.SETUP_CODE || undefined, sms: smsConfig(), rateLimitSecret: process.env.RATE_LIMIT_SECRET || undefined });
     return getRequestListener(app.fetch);
   })();
 }
