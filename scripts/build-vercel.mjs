@@ -31,7 +31,15 @@ await build({
 });
 writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", shouldAddHelpers: false, maxDuration: 30 }, null, 2));
 
-const security = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
+// Everything is served from this origin: scripts, styles, fonts, photos and the
+// API. Inline style attributes stay allowed (React and the scroll motion set them);
+// inline scripts and other origins do not. Checked with all three Chrome flows.
+const csp = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  "font-src 'self' data:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join("; ");
+const security = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": csp };
 writeFileSync(`${out}/config.json`, JSON.stringify({
   version: 3,
   routes: [
