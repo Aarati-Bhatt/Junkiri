@@ -1,6 +1,7 @@
 // Plain text helpers with no React, so the server can use the same strings
 // as the apps (services/api imports "@junkiri/i18n/text").
 import { en, type MessageKey } from "./en";
+import { toBikramSambat } from "./bs";
 import { ne } from "./ne";
 
 export type Lang = "en" | "ne";
@@ -35,6 +36,17 @@ export function formatDate(lang: Lang, iso: string): string {
   const get = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
   if (lang === "ne") return `${formatDigits("ne", get("day"))} ${NE_MONTHS[get("month") - 1]} ${formatDigits("ne", get("year"))}`;
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+}
+
+// The same day in Bikram Sambat, as Nepal's offices write it: "11 Poush 2083 BS"
+// or "११ पुस २०८३". Empty outside the converter's table (BS 2070 to 2090).
+const BS_MONTHS_NE = ["वैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज", "कात्तिक", "मंसिर", "पुस", "माघ", "फागुन", "चैत"];
+const BS_MONTHS_EN = ["Baisakh", "Jestha", "Asar", "Shrawan", "Bhadra", "Asoj", "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra"];
+export function formatBs(lang: Lang, iso: string): string {
+  const d = toBikramSambat(iso);
+  if (!d) return "";
+  if (lang === "ne") return `${formatDigits("ne", d.day)} ${BS_MONTHS_NE[d.month - 1]} ${formatDigits("ne", d.year)}`;
+  return `${d.day} ${BS_MONTHS_EN[d.month - 1]} ${d.year} BS`;
 }
 
 export function formatTime(lang: Lang, iso: string): string {

@@ -1,7 +1,8 @@
-import { situationReport, type ItemCounts, type RemovalCategory } from "@junkiri/core";
+import { publicTotals, situationReport, type ItemCounts, type RemovalCategory } from "@junkiri/core";
 import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { Action, Wordmark } from "@junkiri/ui";
 import type { Ctx } from "./context";
+import { districtCsv, saveCsv } from "./district-csv";
 import { LossList, useSourceText } from "./Response";
 import s from "./palika.module.css";
 
@@ -13,7 +14,7 @@ const CATS: RemovalCategory[] = ["moved_away", "not_affected", "duplicate_entry"
 // not apply the small-ward rule, so it is not the district's copy. Counts only (core's
 // situationReport), so printing it records nothing about any family.
 export function Report({ ctx }: { ctx: Ctx }) {
-  const { t, n, time, date, lang } = useI18n();
+  const { t, n, time, date, dual, lang } = useI18n();
   const sourceText = useSourceText();
   const now = new Date();
   const r = situationReport(ctx.state, { wardCount: ctx.session.palika.wards, now, ...(ctx.wards ? { wards: ctx.wards } : {}) });
@@ -32,6 +33,13 @@ export function Report({ ctx }: { ctx: Ctx }) {
       <div className={`${s.buttons} ${s.noPrint}`}>
         <Action onClick={() => window.print()}>{t("p.rep.print")}</Action>
         <span className={s.secondary}>{t("p.rep.printHint")}</span>
+        {/* The district's copy is palika-wide, so only the palika office makes it. */}
+        {wide && (
+          <>
+            <Action variant="quiet" onClick={() => saveCsv(districtCsv(publicTotals(ctx.state, ctx.session.palika.id, undefined, ctx.session.palika.wards), ctx.session.palika, lang, now), `junkiri-${ctx.session.palika.id}-district-${now.toISOString().slice(0, 10)}.csv`)}>{t("p.rep.csv")}</Action>
+            <span className={s.secondary}>{t("p.rep.csvHint")}</span>
+          </>
+        )}
       </div>
       <header className={s.repHead}>
         {/* The letterhead, on paper only: on screen the console header says it. */}
@@ -47,12 +55,12 @@ export function Report({ ctx }: { ctx: Ctx }) {
       {r.response && (
         <section className={s.repGrid}>
           <div>
-            <h2 className={s.subTitle}>{t("p.resp.headline", { hazard: t(`hazard.${r.response.details.hazard}`), date: date(r.response.details.startedOn) })}</h2>
+            <h2 className={s.subTitle}>{t("p.resp.headline", { hazard: t(`hazard.${r.response.details.hazard}`), date: dual(r.response.details.startedOn) })}</h2>
             <dl className={s.repList}>
               <div className={s.repRow}><dt>{t("p.resp.wards")}</dt><dd>{r.response.details.wards.map((w) => n(w)).join(", ")}</dd></div>
               <div className={s.repRow}><dt>{t("p.resp.source")}</dt><dd className={s.respSource}>{sourceText(r.response.details)}</dd></div>
             </dl>
-            {r.response.closedAt && <p className={s.secondary}>{t("pi.resp.closed", { date: date(r.response.closedAt) })}</p>}
+            {r.response.closedAt && <p className={s.secondary}>{t("pi.resp.closed", { date: dual(r.response.closedAt) })}</p>}
           </div>
           {r.response.details.source.bipad?.loss && (
             <div>

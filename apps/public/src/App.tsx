@@ -902,16 +902,16 @@ function Apps() {
 
 // The disaster this relief is for, and on whose word: counts and names stay out.
 function ResponseLine({ response: r }: { response: PublicResponse }) {
-  const { t, n, date, digits } = useI18n();
+  const { t, n, dual, digits } = useI18n();
   const b = r.source.bipad;
   return (
     <p className={s.respLine}>
-      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: date(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
+      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: dual(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
       <span className={s.respSrc}>
         {t("pi.resp.source", { source: b ? t("pi.resp.bipad", { id: digits(b.id) }) : t(`src.${r.source.kind}`) })}
         {b && <> <a href={bipadIncidentUrl(b.id)} target="_blank" rel="noreferrer noopener">{t("p.resp.bipad.open")}</a></>}
       </span>
-      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: date(r.closedOn) })}</span>}
+      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: dual(r.closedOn) })}</span>}
     </p>
   );
 }
