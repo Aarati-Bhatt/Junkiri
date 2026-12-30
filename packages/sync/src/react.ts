@@ -19,20 +19,13 @@ export function useEngine(session: Session | null, onSignedOut: () => void) {
     if (!engine) return;
     let alive = true;
     const load = async () => {
-<<<<<<< HEAD
-      const [e, r] = await Promise.all([engine.events(), engine.rejectedEvents()]);
-=======
       // A sign-out can close the database mid-read; the screen is being reset then anyway.
       const [e, r] = await Promise.all([engine.events(), engine.rejectedEvents()]).catch(() => [[], []] as [JunkiriEvent[], Rejected[]]);
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
       if (!alive) return;
       setEvents(e);
       setRejected(r);
       setStatus(engine.status);
     };
-<<<<<<< HEAD
-    const off = engine.subscribe(() => void load());
-=======
     const off = engine.subscribe(() => {
       // Signed out here or in another tab: drop everything held in memory at once.
       if (engine.status.signedOut) {
@@ -43,7 +36,6 @@ export function useEngine(session: Session | null, onSignedOut: () => void) {
       }
       void load();
     });
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
     void load();
     engine.start();
     return () => {
@@ -62,11 +54,7 @@ export function useEngine(session: Session | null, onSignedOut: () => void) {
 
 // Public pages: aggregates only, polled. Never family records.
 export interface PublicPalika {
-<<<<<<< HEAD
-  palika: { id: string; nameEn: string; nameNe: string; district: string; wards: number; contact: string };
-=======
   palika: { id: string; nameEn: string; nameNe: string; district: string; wards: number; contact: string; smsNumber?: string | null };
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
   totals: PublicTotals;
   updatedAt: string;
 }
