@@ -18,6 +18,7 @@ Every family, person and place in this demo is **fictional** (Namuna Palika (dem
 > "After a flood, three lists exist: the ward's, the palika's and Red Cross's. Families get relief twice, or never."
 
 - Open the plain `<url>/` first: the hero shows each palika in turn (**Pause** stops it). Then choose Namuna.
+- Under the palika's name: **"Flood response, since 26 Dec 2026"** and its official source. "Relief starts on an official decision, and the public sees which one."
 - Point at **"X of Y families have received relief"** and the ward lines of fireflies. Each light is one family; it comes on when relief reaches them.
 - "There are no names here, only counts. That is enforced by a test."
 
@@ -47,6 +48,8 @@ Every family, person and place in this demo is **fictional** (Namuna Palika (dem
 ## 5. Hand-over, offline again (60 s)
 
 - Phone A back in airplane mode. **Hand over** → **Scan the QR on the slip** (or type the code) → the name shows for a check → confirm. **Handed over**, while offline. The camera reads the code on the phone; nothing is sent.
+- **Today** (as Kamala): the response card. **Edit** → *BIPAD Portal incident* → **Find on BIPAD**: real verified flood incidents in Kailali from the government's BIPAD Portal, with families affected. "We read BIPAD's open API; nothing about families goes out." The demo palika can look but not link (real incidents name real places, and the demo stays fictional), so press **Cancel**. A real palika links one, and BIPAD's official losses show beside our count.
+- **Today**, scroll: **Needs attention** (each line opens the screen that fixes it), **Need by ward** → *Most need first* → open Ward 4, and **The last 14 days** (move along the chart). "Need against response, by ward, from the same list."
 - Optional, at the end: **Report** tab → *Print or save as PDF*. The situation report for the palika chair, counts only, from the same log. It stays inside the palika; the district gets aggregates with the small-ward rule (phase 3).
 - Turn signal on. The public page's count goes up and one more firefly lights up in Ward 4.
 - Optional: use the same code on Phone B while it is offline, then sync. The office sees **"Token … was used twice"** to follow up. Nothing is deleted.

@@ -21,6 +21,8 @@ The one server behind every Junkiri surface. It accepts events from phones and t
 | `POST /demo/reset` | The demo palika's admin | Demo families, tokens and messages back to the start; accounts stay, demo phones are revoked |
 | `GET /sms`, `POST /sms/:id/retry` | Palika admin and officers; ward officers for their wards | Message log and "send again" |
 | `POST /sms/try` | Same, demo palikas only | "Try as a family" in the console |
+| `GET /bipad/incidents?hazard=` | Palika officer, admin | Verified BIPAD incidents of that hazard in the palika's district, newest first, with aggregate losses. 60 per 10 minutes per palika; 502 if BIPAD is down |
+| `GET /bipad/incidents/:id` | Same | One BIPAD incident by number, or 404 |
 | `POST /sms/broadcast` | Same; ward officers for their wards | One message to every family in a ward still waiting on an SMS token. 6 an hour per palika |
 
 ## Storage
@@ -48,6 +50,7 @@ How it works:
 - Demo palikas take no real messages: the webhook refuses them and their admins can't make a key. "Try as a family" is the only way in.
 - Wording comes from `packages/i18n` (`tokenSms`, `replySms`), the same builder the console preview uses. Replies are in Nepali when the family writes in Nepali, otherwise in `SMS_LANG`.
 - **Ward messages** (`POST /sms/broadcast`, console **SMS → Message a ward**): the officer's own text (10 to 306 characters, or 134 with any Nepali) goes to every family in that ward still waiting on an open SMS token. Recipients come from core's `broadcastAudience` on the server, never from the browser. Each copy is a row with `sent_by` and a shared `broadcast_id`, checked again at send time (a family served or removed meanwhile is skipped), and sent in batches of 50, up to 500.
+- **BIPAD** (`src/bipad.ts`): read-only calls to the BIPAD Portal's open API (`https://bipadportal.gov.np/api/v1/`, no key). Only a district id, a hazard id or an incident number is sent, never anything about a family. Replies are narrowed to id, titles, date and loss counts. The district is matched by the palika's district name (English or Nepali). Tests use a fake portal.
 - Aakash SMS and an Android gateway are not built.
 
 Known limits, from the privacy review (30 Dec 2026):

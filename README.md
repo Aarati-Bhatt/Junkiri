@@ -4,7 +4,7 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status (30 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. SMS out and in: token messages and `JK <code>` / `JK MISSED` replies, through a built-in simulator by default or Sparrow SMS, plus ward messages. Paper tokens carry a QR that the volunteer app scans offline. A printable situation report (counts only). Not yet: encrypting the family data stored on phones.
+> **Status (30 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. SMS out and in: token messages and `JK <code>` / `JK MISSED` replies, through a built-in simulator by default or Sparrow SMS, plus ward messages. Paper tokens carry a QR that the volunteer app scans offline. A printable situation report (counts only). The **Today** dashboard shows need against response by ward, the last 14 days and what needs attention next. The volunteer app and the palika console **install as two separate apps**. A **response** records the disaster, the wards and its official source, linked to a verified **BIPAD Portal** incident with its official losses, or to a committee decision or DHM bulletin. Not yet: encrypting the family data stored on phones.
 > **All data in this repository is fictional.** Until the data on phones is encrypted, nobody should enter a real person's details.
 
 ## Judges, start here
@@ -12,10 +12,10 @@ Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, 
 **Live:** [junkiri-help.vercel.app](https://junkiri-help.vercel.app) · demo palika: *Namuna Palika (demo)*, Kailali. Every family in it is fictional.
 
 1. **Public page** ([`/`](https://junkiri-help.vercel.app)): what anyone can see. Counts only, one light per family, each palika in turn.
-2. **Palika console** ([`/palika/`](https://junkiri-help.vercel.app/palika/)): sign in as `admin@namuna-demo.example` (password in our submission form). Open **Decisions**, then **Next round** → issue tokens, then **SMS** → *Try as a family*: send `JK` and a token code, or *Message a ward*. **Report** is the printable situation report for the palika chair (internal; counts only).
+2. **Palika console** ([`/palika/`](https://junkiri-help.vercel.app/palika/)): sign in as `admin@namuna-demo.example` (password in our submission form). **Today** shows the response; **Edit** → *BIPAD Portal incident* → **Find on BIPAD** lists real BIPAD incidents for the district (the demo palika can look but not link, to stay fictional). Open **Decisions**, then **Next round** → issue tokens, then **SMS** → *Try as a family*: send `JK` and a token code, or *Message a ward*. **Report** is the printable situation report for the palika chair (internal; counts only).
 3. **Volunteer app** ([`/volunteer/`](https://junkiri-help.vercel.app/volunteer/)) on a phone: install it, turn on airplane mode, register a family and hand over a token (type the code, or scan the QR on a paper slip). It syncs when signal returns.
 
-The six-minute walkthrough is [docs/demo-script.md](docs/demo-script.md).
+The six-minute walkthrough is [docs/demo-script.md](docs/demo-script.md). The full guide for each role is [docs/user-guide.md](docs/user-guide.md).
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
 
@@ -34,7 +34,7 @@ Junkiri is not one app. Each group of people gets its own surface, built for the
 | Palika office (relief focal person, CAO) | [`apps/palika`](apps/palika), palika view | Laptop | Settle duplicates, track stock, plan rounds, issue tokens, enrol devices |
 | Red Cross and partner coordinators | [`apps/palika`](apps/palika), partner view | Laptop | Manage their own volunteers, record the stock they bring, see totals |
 | Affected families | SMS and paper token, through [`services/api`](services/api) | Any phone, or none | Receive a token, check its status, report being missed |
-| District and province authorities | [`apps/authority`](apps/authority) | Laptop | Totals across palikas with no names, and exports for BIPAD |
+| District and province authorities | [`apps/authority`](apps/authority) | Laptop | Totals across palikas with no names, and exports for BIPAD (phase 3; Junkiri already reads BIPAD incidents) |
 | The public | [`apps/public`](apps/public) | Any browser | Totals by ward, stock in and out, and the rules for who goes first, with no names |
 
 ```
@@ -95,6 +95,7 @@ docs/
   challenge.md     The CD-04 brief, its resources and what they change
   plan.md          The plan to make it real, in phases
   demo-script.md   The six-minute demo for the judges
+  user-guide.md    How each role uses Junkiri, step by step
 .claude/agents/    Specialist AI agents for this repo
 ```
 

@@ -5,7 +5,7 @@ import {
 } from "@junkiri/core";
 import { I18nProvider, useI18n } from "@junkiri/i18n";
 import { accountKey, api, ApiError, clearSession, loadSession, OfflineError, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
-import { Action, Choice, Field, Firefly, Icon, Mark, Stepper, Wordmark } from "@junkiri/ui";
+import { Action, Choice, Field, Firefly, Icon, InstallApp, Mark, Stepper, Wordmark } from "@junkiri/ui";
 import { checkPin, clearPin, hasPin, lockedFor, pinSupported, setPin } from "./pin";
 import { cameraSupported, Scanner } from "./Scanner";
 import s from "./volunteer.module.css";
@@ -116,6 +116,7 @@ function Enrol({ onDone, signedOut }: { onDone: (s: Session) => void; signedOut:
         <Field label={t("v.enrol.code")} hint={t("v.enrol.hint")} error={error ?? undefined} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
           autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false} className={s.codeInput} placeholder="ABCD-EFGH" />
         <Action block type="submit" disabled={busy || code.replace(/[^0-9A-Z]/gi, "").length < 8}>{t("v.enrol.join")}</Action>
+        <InstallApp app="volunteer" />
       </form>
     </div>
   );
@@ -449,6 +450,7 @@ function Account({ session, outbox, onBack, onSignOut }: { session: Session; out
           <Choice type="radio" name="lang" checked={lang === "en"} onChange={() => setLang("en")}>English</Choice>
           <Choice type="radio" name="lang" checked={lang === "ne"} onChange={() => setLang("ne")}>नेपाली</Choice>
         </fieldset>
+        <InstallApp app="volunteer" />
       </div>
       <div className={s.sticky}>
         {outbox > 0 && <p className={s.error} style={{ marginBottom: 12 }}>{t("v.account.unsent", { n: n(outbox) })}</p>}

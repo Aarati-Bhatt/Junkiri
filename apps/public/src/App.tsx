@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { pointsFromTable, type PointsKey, type PublicWard } from "@junkiri/core";
+import { bipadIncidentUrl, pointsFromTable, type PointsKey, type PublicResponse, type PublicWard } from "@junkiri/core";
 import { formatNumber, I18nProvider, translate, useI18n, type Lang, type MessageKey } from "@junkiri/i18n";
 import { api, ApiError, OfflineError, usePublicPalika, usePublicPalikas, type PublicPalika } from "@junkiri/sync";
 import { Action, Choice, Field, Firefly, Icon, Mark, Wordmark } from "@junkiri/ui";
@@ -197,6 +197,7 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
         <div className={s.heroText}>
           {cycle}
           <h1 className={s.palika} id="pi-name">{name}</h1>
+          {data.totals.response && <ResponseLine response={data.totals.response} />}
           {totals.families === 0 ? <p className={s.heroLabel}>{t("pi.empty")}</p> : (
             <>
               <p className={s.count}>
@@ -708,6 +709,51 @@ function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; war
   );
 }
 
+// The two apps, each installed on its own from its own page.
+function Apps() {
+  const { t } = useI18n();
+  const apps = [
+    { href: "/volunteer/", icon: "/icons/volunteer-192.png", title: t("pi.apps.volunteer"), body: t("pi.apps.volunteerBody") },
+    { href: "/palika/", icon: "/icons/palika-192.png", title: t("pi.apps.palika"), body: t("pi.apps.palikaBody") },
+  ];
+  return (
+    <section className={s.apps} id="apps" aria-labelledby="apps-title" data-reveal="">
+      <div className={s.appsHead}>
+        <h2 className={s.footTitle} id="apps-title">{t("pi.apps.title")}</h2>
+        <p className={s.lead}>{t("pi.apps.lead")}</p>
+      </div>
+      <div className={s.appsGrid}>
+        {apps.map((a) => (
+          <a key={a.href} href={a.href} className={s.appCard}>
+            <img src={a.icon} alt="" width={64} height={64} className={s.appIcon} />
+            <span className={s.appText}>
+              <strong>{a.title}</strong>
+              <span>{a.body}</span>
+              <span className={s.appOpen}>{t("pi.apps.open")}<Icon name="chevron" size={16} /></span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// The disaster this relief is for, and on whose word: counts and names stay out.
+function ResponseLine({ response: r }: { response: PublicResponse }) {
+  const { t, n, date, digits } = useI18n();
+  const b = r.source.bipad;
+  return (
+    <p className={s.respLine}>
+      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: date(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
+      <span className={s.respSrc}>
+        {t("pi.resp.source", { source: b ? t("pi.resp.bipad", { id: digits(b.id) }) : t(`src.${r.source.kind}`) })}
+        {b && <> <a href={bipadIncidentUrl(b.id)} target="_blank" rel="noreferrer noopener">{t("p.resp.bipad.open")}</a></>}
+      </span>
+      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: date(r.closedOn) })}</span>}
+    </p>
+  );
+}
+
 // How tokens reached families: SMS for any phone, paper for no phone at all.
 function Channels({ tokens }: { tokens: { sms: number | null; paper: number | null } }) {
   const { t, n } = useI18n();
@@ -759,6 +805,7 @@ function Footer({ list, current }: { list: readonly PublicPalika["palika"][] | n
   const across = useAcross(list);
   return (
     <footer className={s.foot}>
+      <Apps />
       <div className={s.footTop} data-reveal="">
         <Mark size={96} lit={across && across.b ? across.a / across.b : 0.4} flutter className={s.footMark} />
         <div className={s.footLead}>

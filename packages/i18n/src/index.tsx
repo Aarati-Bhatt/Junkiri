@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
+import { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
 
-export { formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
+export { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
 export { replySms, smsItems, tokenSms, type SmsItems, type SmsReply } from "./sms";
 
 const STORAGE_KEY = "junkiri.lang";
@@ -22,6 +22,9 @@ interface I18n {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   n: (value: number) => string;
   time: (iso: string) => string;
+  date: (iso: string) => string;
+  // Ids and codes: the reader's digits, never grouped.
+  digits: (value: number | string) => string;
 }
 
 const I18nContext = createContext<I18n | null>(null);
@@ -55,6 +58,8 @@ export function I18nProvider({ children, initial = "en" }: { children: ReactNode
       t: (key, vars) => translate(lang, key, vars),
       n: (v) => formatNumber(lang, v),
       time: (iso) => formatTime(lang, iso),
+      date: (iso) => formatDate(lang, iso),
+      digits: (v) => formatDigits(lang, v),
     }),
     [lang, setLang],
   );

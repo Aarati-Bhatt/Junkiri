@@ -1,6 +1,7 @@
 import { compareFamilies, type DuplicateMatch } from "./duplicates";
 import { orderEvents, type JunkiriEvent } from "./events";
 import { byPriority, packageFor, pointsFor, type PointsKey } from "./priority";
+import type { ResponseDetails } from "./response";
 import type { Actor, FamilyDetails, FamilyStatus, ItemCounts, ItemId, RemovalCategory } from "./types";
 
 // Projections rebuild every view from the event log. Pure functions:
@@ -76,6 +77,15 @@ export interface TokenConflict {
   later: Stamp;
 }
 
+export interface ResponseView {
+  id: string;
+  details: ResponseDetails;
+  opened: Stamp;
+  updated: Stamp | null;
+  closed: (Stamp & { reason: string }) | null;
+  history: string[];
+}
+
 export interface State {
   families: Map<string, FamilyView>;
   tokens: Map<string, TokenView>;
@@ -83,6 +93,8 @@ export interface State {
   duplicates: DuplicatePair[];
   conflicts: TokenConflict[];
   missed: MissedReport[];
+  // In the order they were opened.
+  responses: ResponseView[];
   lastSeq: number;
   eventCount: number;
 }
@@ -108,6 +120,7 @@ export function project(events: readonly JunkiriEvent[]): State {
   const conflicts: TokenConflict[] = [];
   const followedUp = new Set<string>();
   const missed = new Map<string, MissedReport>();
+  const responses = new Map<string, ResponseView>();
   const stock: StockView = { received: zeroItems(), handedOver: zeroItems(), promised: zeroItems(), available: zeroItems(), sources: [] };
   let lastSeq = 0;
   let unsentIndex = 0;
@@ -189,6 +202,25 @@ export function project(events: readonly JunkiriEvent[]): State {
         if (m) m.resolved = true;
         break;
       }
+      case "response.opened":
+        // Two offline openings of one id: the first to reach the hub counts.
+        if (!responses.has(e.payload.responseId)) responses.set(e.payload.responseId, { id: e.payload.responseId, details: e.payload.details, opened: stamp(e), updated: null, closed: null, history: [e.id] });
+        break;
+      case "response.updated": {
+        const r = responses.get(e.payload.responseId);
+        if (r) Object.assign(r, { details: e.payload.details, updated: stamp(e) }).history.push(e.id);
+        break;
+      }
+      case "response.closed": {
+        const r = responses.get(e.payload.responseId);
+        if (r) Object.assign(r, { closed: { ...stamp(e), reason: e.payload.reason } }).history.push(e.id);
+        break;
+      }
+      case "response.reopened": {
+        const r = responses.get(e.payload.responseId);
+        if (r) Object.assign(r, { closed: null }).history.push(e.id);
+        break;
+      }
       case "token.followed_up":
         followedUp.add(e.payload.laterEventId);
         break;
@@ -255,7 +287,13 @@ export function project(events: readonly JunkiriEvent[]): State {
   }
 
   const open = conflicts.filter((c) => !followedUp.has(c.later.eventId));
-  return { families, tokens, stock, duplicates, conflicts: open, missed: [...missed.values()], lastSeq, eventCount: ordered.length };
+  return { families, tokens, stock, duplicates, conflicts: open, missed: [...missed.values()], responses: [...responses.values()], lastSeq, eventCount: ordered.length };
+}
+
+// The response to show: the latest one still open, else the latest closed one.
+export function currentResponse(state: State): ResponseView | null {
+  const open = state.responses.filter((r) => !r.closed);
+  return open[open.length - 1] ?? state.responses[state.responses.length - 1] ?? null;
 }
 
 // Active = counted on the list: not merged into another record and not

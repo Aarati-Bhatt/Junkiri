@@ -66,6 +66,14 @@ async function expectNothingPersonal(id: string) {
       if (d.note) expect(json).not.toContain(d.note);
     }
     if (type === "family.removed") expect(json).not.toContain(payload.reason);
+    // The response: its typed reference, the close reason and BIPAD's title are free text.
+    if (type === "response.opened" || type === "response.updated") {
+      if (payload.details.source.reference) expect(json).not.toContain(payload.details.source.reference);
+      const b = payload.details.source.bipad;
+      if (b?.title) expect(json).not.toContain(b.title);
+      if (b?.titleNe) expect(json).not.toContain(b.titleNe);
+    }
+    if (type === "response.closed") expect(json).not.toContain(payload.reason);
     if (type === "token.issued") expect(json).not.toContain(payload.code);
   }
   // The small-ward rule: no people counts at all for a ward with too few families,
@@ -271,7 +279,18 @@ describe("public", () => {
   });
 
   it("public totals contain no names, phones, toles, notes, reasons or token codes", async () => {
+    // A response linked to a (made-up) BIPAD incident whose title names a tole, then closed with a reason.
+    const bipad = { id: 900003, title: "Flood at Test Tole Gamma, Test Palika-4", titleNe: "टेस्ट टोल गामा, परीक्षण-४ मा बाढी", incidentOn: "2026-12-26T00:00:00+05:45", loss: null, fetchedAt: "2026-12-30T04:00:00.000Z" };
+    const opened = ev("response.opened", null, { responseId: "resp-test", details: { hazard: "flood", startedOn: "2026-12-26", wards: [4], source: { kind: "bipad", reference: "Note for Test Household Delta", bipad } } });
+    const closed = ev("response.closed", null, { responseId: "resp-test", reason: "Closed after visiting Test Household Delta" });
+    expect((await sync(admin, [opened, closed])).json.rejected).toEqual([]);
     const json = await expectNothingPersonal(palikaId);
+    expect(json.totals.response).toMatchObject({ source: { kind: "bipad", bipad: { id: 900003 } } });
+    // Response events are palika-wide: never on a volunteer phone or a partner's copy.
+    await db.query("delete from rate_limits"); // earlier tests used up this IP's enrolments
+    const vol = await enrolVolunteer("Ward 4 response check", [4]);
+    expect((await sync(vol.token)).json.events.filter((e: JunkiriEvent) => e.type.startsWith("response."))).toHaveLength(0);
+    expect((await sync(await login("ramesh@test.np"))).json.events.filter((e: JunkiriEvent) => e.type.startsWith("response."))).toHaveLength(0);
     expect(json.totals.wards).toHaveLength(5);
     // This palika has wards with one or two families: their people counts are hidden.
     const small = (json.totals.wards as PublicWard[]).filter((w) => w.families > 0 && w.families < SMALL_WARD_THRESHOLD);

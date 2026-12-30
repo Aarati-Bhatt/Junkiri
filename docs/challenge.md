@@ -29,7 +29,7 @@ The booklet's general guidance, which applies to every challenge:
 |---|---|---|
 | IFRC: Nepal anticipatory action case study (Oct 2025) | [PDF](https://disasterlaw.ifrc.org/sites/default/files/media/disaster_law/2025-10/Strengthening_National_Disaster_Risk_Management_Systems_through_integration_of_anticipatory_action_The_case_of%20Nepal.pdf) | All 14 pages. Summary in section 3 |
 | National DRR Strategic Plan of Action 2018–2030 | [UNDP page](https://www.undp.org/nepal/publications/national-policy-and-strategic-action-plan-disaster-risk-reduction-and-management-2018-2030) (blocks automated access), [full PDF mirror](https://wrd.unwomen.org/sites/default/files/2023-02/NEPAL_DRR_National_Plan.pdf) | The PDF mirror, 202 pages. Summary in section 4 |
-| BIPAD Portal | [bipadportal.gov.np](https://bipadportal.gov.np/) | It is a JavaScript app, so automated reading returned nothing. Its modules and any API are **not verified** |
+| BIPAD Portal | [bipadportal.gov.np](https://bipadportal.gov.np/) | The site is a JavaScript app, but its open REST API answers without a login (checked 30 Dec 2026): `/api/v1/incident/` (filters `district`, `hazard`, `expand=loss`), `/api/v1/hazard/`, `/api/v1/district/`. Junkiri reads incidents from it |
 | Nepal Red Cross Society | [nrcs.org](https://nrcs.org/), [chapters](https://nrcs.org/our-presence/) | Homepage news and the chapter directory. Summary in section 5 |
 
 Related resources elsewhere in the same theme: [Department of Hydrology and Meteorology](https://www.dhm.gov.np/), [UNDRR: early warning in Nepal's monsoon](https://www.undrr.org/news/early-warning-systems-saving-lives-during-nepals-monsoon), [UNDRR: BIPAD impact-based early warning](https://www.undrr.org/resource/case-study/impact-based-early-warning-module-nepals-bipad-portal) and [OpenStreetMap](https://www.openstreetmap.org/). The booklet also points to the [Sudurpashchim Policy and Planning Commission periodic plans](https://pppc.sudurpashchim.gov.np/category/periodical-plan/).
@@ -144,5 +144,5 @@ These are reported on NRCS news items about 2026 floods. Check them on the page 
 
 ### Open questions
 
-- Does BIPAD have a public API or import format? We could not verify this, so contact NDRRMA or the BIPAD team before claiming any integration.
+- BIPAD has an open read API (verified 30 Dec 2026) and Junkiri reads incidents from it. Sending relief data back needs an agreed format: contact NDRRMA or the BIPAD team before claiming that.
 - Do Janaki or Tikapur already keep household lists for their Early Action Protocols? If so, in what format?

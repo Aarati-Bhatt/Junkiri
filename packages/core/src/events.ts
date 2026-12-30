@@ -1,5 +1,6 @@
 import type { Actor, FamilyDetails, ItemCounts, RemovalCategory } from "./types";
 import { ulid, type Random } from "./ids";
+import type { ResponseDetails } from "./response";
 
 // Every action is one event. Events are append-only and never edited.
 // Possible duplicates and double-used tokens are not events: projections
@@ -32,6 +33,12 @@ export interface Payloads {
   // From the public "Not on the list?" form. Office only: holds a name.
   "missed.reported": { reportId: string; ward: number; head: string; phone: string | null; tole: string; note: string };
   "missed.resolved": { reportId: string; outcome: "registered" | "not_found" | "already_listed"; familyId: string | null };
+  // The palika records that relief has started, and on whose word. A later
+  // update carries the whole record again; the latest one counts.
+  "response.opened": { responseId: string; details: ResponseDetails };
+  "response.updated": { responseId: string; details: ResponseDetails };
+  "response.closed": { responseId: string; reason: string };
+  "response.reopened": { responseId: string };
 }
 
 export type EventType = keyof Payloads;

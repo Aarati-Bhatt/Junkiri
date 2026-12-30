@@ -23,6 +23,7 @@ const PATHS = {
   phone: "M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5ZM9 6h6v5H9ZM9.5 14h.01M12 14h.01M14.5 14h.01M9.5 17h.01M12 17h.01M14.5 17h.01",
   paper: "M5 3h14v18H5ZM8 7h8M8 10.5h5M5 15h2M9 15h2M13 15h2M17 15h2M8 18.5h5",
   // Scanning a slip: three finder squares and a few modules.
+  download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14",
   qr: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2.5v2.5H14ZM17.5 17.5H20V20h-2.5ZM14 20h2M20 14v2",
 } as const;
 

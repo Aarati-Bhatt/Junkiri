@@ -193,5 +193,12 @@ export function buildNamuna(): { events: JunkiriEvent[]; familyId: Record<string
   familyId.w3dup = "fam-w3dup";
   emit(ACTORS.dipak, "family.registered", 3, { familyId: familyId.w3dup, details: detailsFrom(dup) });
 
+  // The palika records the response and the committee decision it rests on.
+  // Added last so every earlier id and token code stays the same. Fictional.
+  emit(ACTORS.kamala, "response.opened", null, {
+    responseId: "resp-namuna-flood",
+    details: { hazard: "flood", startedOn: "2026-12-26", wards: [3, 4, 5], source: { kind: "committee", reference: "Decision 1, emergency meeting, 26 Dec 2026 (demo)", bipad: null } },
+  });
+
   return { events, familyId, tokenCode };
 }

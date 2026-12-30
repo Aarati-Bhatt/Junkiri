@@ -19,13 +19,30 @@ export function formatNumber(lang: Lang, n: number): string {
 }
 
 // Shown in Nepal time (UTC+05:45) whatever the device clock says.
+const NE_MONTHS = ["जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"];
+const DEVA = "०१२३४५६७८९";
+
+// An id or code written in the reader's digits, with no thousands separator.
+export function formatDigits(lang: Lang, value: number | string): string {
+  const s = String(value);
+  return lang === "ne" ? s.replace(/[0-9]/g, (d) => DEVA[Number(d)]!) : s;
+}
+
+// A calendar day, such as a response's start date, in Nepal time. The Nepali
+// month names are spelled here: some browsers fall back to "Dec" for ne-NP.
+export function formatDate(lang: Lang, iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(new Date(iso));
+  const get = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
+  if (lang === "ne") return `${formatDigits("ne", get("day"))} ${NE_MONTHS[get("month") - 1]} ${formatDigits("ne", get("year"))}`;
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+}
+
 export function formatTime(lang: Lang, iso: string): string {
-  return new Intl.DateTimeFormat(lang === "ne" ? "ne-NP" : "en-GB", {
-    timeZone: "Asia/Kathmandu",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    ...(lang === "ne" ? { numberingSystem: "deva" } : {}),
-  }).format(new Date(iso));
+  if (lang === "ne") {
+    // Spelled here, as in formatDate: some browsers write "Dec" for ne-NP.
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+    const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
+    return `${formatDigits("ne", get("day"))} ${NE_MONTHS[Number(get("month")) - 1]}, ${formatDigits("ne", `${get("hour")}:${get("minute")}`)}`;
+  }
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { can, decisionQueue, makeEvent, type Actor, type JunkiriEvent } from "@junkiri/core";
 import { I18nProvider, useI18n, type MessageKey } from "@junkiri/i18n";
 import { accountKey, api, ApiError, clearSession, loadSession, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
-import { Action, Field, Icon, Mark, Wordmark } from "@junkiri/ui";
+import { Action, Field, Icon, InstallApp, Mark, Wordmark } from "@junkiri/ui";
 import { errorKey, type Ctx, type Tab } from "./context";
 import { Decisions } from "./Decisions";
 import { Families } from "./Families";
@@ -148,6 +148,7 @@ function SignIn({ ended, onIn, onSetup }: { ended: boolean; onIn: (s: Session) =
       <Action block type="submit" disabled={busy || !email || !password}>{t("p.signin.go")}</Action>
       <p className={s.small}>{t("p.signin.volunteer")}</p>
       <button type="button" className={s.textBtn} onClick={onSetup}>{t("p.signin.toSetup")}</button>
+      <InstallApp app="palika" />
     </form>
   );
 }

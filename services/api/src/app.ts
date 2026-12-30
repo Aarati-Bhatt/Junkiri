@@ -1,8 +1,9 @@
 import { Hono, type Context } from "hono";
 import {
-  authorize, can, forVolunteer, project, publicTotals, parseIncoming, ulid,
-  type Actor, type EventType, type Incoming, type JunkiriEvent, type Role,
+  authorize, can, forVolunteer, HAZARDS, project, publicTotals, parseIncoming, ulid,
+  type Actor, type EventType, type Hazard, type Incoming, type JunkiriEvent, type Role,
 } from "@junkiri/core";
+import { bipadDistrictId, bipadIncident, bipadIncidents, BipadUnavailable } from "./bipad";
 import type { Db, Queryable } from "./db";
 import { deliver, deliverAll, enqueueTokens, queueBroadcast, receive, smsLang, smsProvider, type SmsConfig, type SmsDeps, type SmsProvider } from "./sms";
 import { hashPassword, newEnrolmentCode, newId, newToken, normaliseCode, dbRateLimiter, sameSecret, sha256, slug, verifyPassword } from "./security";
@@ -16,6 +17,8 @@ export interface Config {
   smsProvider?: SmsProvider;
   // Keys the rate-limit hashes (RATE_LIMIT_SECRET).
   rateLimitSecret?: string;
+  // Tests pass their own, so they never reach the real BIPAD Portal.
+  bipadFetch?: typeof fetch;
 }
 
 interface Session {
@@ -38,12 +41,14 @@ const ENROLMENT_HOURS = 72;
 const PULL_LIMIT = 500;
 // Reserved for the demo seed (seed-demo.ts), which resets this palika.
 export const DEMO_PALIKA_ID = "namuna-demo";
-// Events that may have no ward: stock, and duplicate decisions across two wards.
-const WARDLESS = new Set<EventType>(["stock.received", "duplicate.resolved", "duplicate.reopened"]);
+// Events that may have no ward: stock, duplicate decisions across two wards,
+// and the palika-wide response record.
+const WARDLESS = new Set<EventType>(["stock.received", "duplicate.resolved", "duplicate.reopened", "response.opened", "response.updated", "response.closed", "response.reopened"]);
 const PUSH_LIMIT = 200;
+const isDemoPalika = (id: string) => id === DEMO_PALIKA_ID || id.endsWith("-demo");
 
 const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-const bad = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429, error: string) => c.json({ error }, status);
+const bad = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 502, error: string) => c.json({ error }, status);
 
 async function body<T>(c: Context): Promise<T | null> {
   try {
@@ -328,6 +333,7 @@ export function createApp(db: Db, config: Config = {}) {
         // a pulling client never skips an event.
         await q.query("select pg_advisory_xact_lock(hashtext($1))", [s.palikaId]);
         const batchWards = new Map<string, number>();
+        let wardCount: number | null = null;
         for (const raw of incoming) {
           const rawId = typeof (raw as { id?: unknown })?.id === "string" ? (raw as { id: string }).id : "?";
           const [existing] = await q.query<{ seq: number }>("select seq::int as seq from events where id = $1 and palika_id = $2", [rawId, s.palikaId]);
@@ -361,6 +367,18 @@ export function createApp(db: Db, config: Config = {}) {
           if (denied) {
             rejected.push({ id: e.id, reason: denied });
             continue;
+          }
+          if ((e.type === "response.opened" || e.type === "response.updated") && isDemoPalika(s.palikaId) && (e.payload as { details: { source: { kind: string } } }).details.source.kind === "bipad") {
+            // Real BIPAD incidents name real places; the demo palikas stay fictional.
+            rejected.push({ id: e.id, reason: "demo palikas cannot link a real BIPAD incident" });
+            continue;
+          }
+          if (e.type === "response.opened" || e.type === "response.updated") {
+            wardCount ??= (await q.query<{ wards: number }>("select wards from palikas where id = $1", [s.palikaId]))[0]?.wards ?? 0;
+            if ((e.payload as { details: { wards: number[] } }).details.wards.some((w) => w > wardCount!)) {
+              rejected.push({ id: e.id, reason: "ward outside this palika" });
+              continue;
+            }
           }
           if (e.type === "family.registered") batchWards.set((e.payload as { familyId: string }).familyId, ward!);
           const [row] = await q.query<{ seq: number }>(
@@ -397,6 +415,48 @@ export function createApp(db: Db, config: Config = {}) {
     const nextCursor = more ? events[events.length - 1]!.seq! : Math.max(cursor, top!.seq);
     if (s.deviceId) await db.query("update devices set last_seen_at = now() where id = $1", [s.deviceId]);
     return c.json({ accepted, rejected, events, cursor: nextCursor, more });
+  });
+
+  // ---------- BIPAD ----------
+
+  // Look-ups for linking a response to its BIPAD incident. Only the roles that
+  // record a response; nothing about families goes out.
+  const bipadFetch = config.bipadFetch ?? fetch;
+  const limitBipad = dbRateLimiter(db, 60, 10 * 60_000, limitSecret);
+  const responseStaff = async (c: Context<Env>, next: () => Promise<void>) => {
+    const s = c.get("session");
+    if (!can(s.role, "manage_response")) return bad(c, 403, "Your role cannot record a response");
+    if (!await limitBipad(`bipad:${s.palikaId}`)) return bad(c, 429, "Too many look-ups. Wait a few minutes");
+    await next();
+  };
+  const bipadDown = (c: Context, e: unknown) => {
+    if (e instanceof BipadUnavailable) return bad(c, 502, "The BIPAD Portal is not answering");
+    throw e;
+  };
+
+  app.get("/bipad/incidents", auth, responseStaff, async (c) => {
+    const hazard = c.req.query("hazard") ?? "flood";
+    if (!HAZARDS.includes(hazard as Hazard)) return bad(c, 400, "Unknown hazard");
+    const [p] = await db.query<{ district: string }>("select district from palikas where id = $1", [c.get("session").palikaId]);
+    const district = p?.district ?? "";
+    try {
+      const id = await bipadDistrictId(bipadFetch, district);
+      if (id === null) return c.json({ district, found: false, incidents: [] });
+      return c.json({ district, found: true, incidents: await bipadIncidents(bipadFetch, id, hazard as Hazard, new Date()) });
+    } catch (e) {
+      return bipadDown(c, e);
+    }
+  });
+
+  app.get("/bipad/incidents/:id", auth, responseStaff, async (c) => {
+    const raw = c.req.param("id") ?? "";
+    if (!/^\d{1,9}$/.test(raw)) return bad(c, 400, "An incident number is digits only");
+    try {
+      const incident = await bipadIncident(bipadFetch, Number(raw), new Date());
+      return incident ? c.json(incident) : bad(c, 404, "BIPAD has no incident with that number");
+    } catch (e) {
+      return bipadDown(c, e);
+    }
   });
 
   // ---------- Demo ----------
