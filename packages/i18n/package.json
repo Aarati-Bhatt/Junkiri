@@ -3,6 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.tsx" },
+  "exports": { ".": "./src/index.tsx", "./text": "./src/text.ts", "./sms": "./src/sms.ts" },
   "dependencies": { "react": "19.3.1" }
 }
