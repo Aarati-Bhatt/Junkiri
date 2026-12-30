@@ -1,6 +1,6 @@
 # Junkiri user guide
 
-This guide is for the people who use Junkiri during a flood response. It follows the work in order, from setting up the palika to the report at the end of the day.
+This guide is for the people who use Junkiri during a disaster response (a flood, landslide, earthquake, fire, windstorm, cold wave or any other disaster). It follows the work in order, from setting up the palika to the report at the end of the day.
 
 Every name, phone number and place here is fictional (Namuna Palika (demo), Kailali).
 
@@ -44,7 +44,7 @@ Families do not need an account. They get an SMS or a paper slip, and they can c
 
 ## 2. Start a response: set up the palika (once)
 
-Junkiri runs **one shared list per palika**. When a flood hits, the palika admin sets up the palika once; every ward, volunteer and partner then works on that same list.
+Junkiri runs **one shared list per palika**. When a disaster hits, the palika admin sets up the palika once; every ward, volunteer and partner then works on that same list.
 
 1. Open `/palika/` and choose **Setting up a new palika**.
 2. Fill in:
@@ -189,7 +189,7 @@ To remove a family (moved away, not affected, entered twice): **Families** → t
 |---|---|---|
 | **Families** (console) | Search by name, tole or phone; each family's status, points and **History** (every change, with who and when) | Admin, officers |
 | **Report** (console) | The situation report for the palika chair and the local disaster management committee: the response, families and people, received, waiting, removed and why, the last 24 hours, open tokens, stock and next-round shortage, open decisions. **Print or save as PDF**. Counts only, and it stays inside the palika | Admin, officers |
-| **Public page** | How many families have received relief, by ward, and the stock handed over. **No names, phones, toles or codes**; small wards are hidden so no family can be singled out. **Not on the list?** lets anyone report a missed family | Everyone |
+| **Public page** | A top bar (How it works, The apps, Report a family). **How it works** opens as its own panel when clicked (the four steps, who uses what, and what Junkiri promises); a link ending in `#how` opens it directly. Then how many families have received relief, by ward, and the stock handed over. **No names, phones, toles or codes**; small numbers that could point to one household (people counts, removal reasons) are hidden or grouped. **Not on the list?** lets anyone report a missed family | Everyone |
 
 ---
 
@@ -201,7 +201,7 @@ Junkiri records **which disaster** the relief is for and **on whose word**. The 
 
 ### Open a response
 1. **Today** → **Open a response**.
-2. Choose the **Disaster** (flood, landslide, fire, other) and the date it **Started on**.
+2. Choose the **Disaster** (flood, landslide, earthquake, fire, windstorm, cold wave, other) and the date it **Started on**. The date is shown in Bikram Sambat as well (for example *11 Poush 2083 BS*).
 3. Tick the **Wards affected**.
 4. Choose the **Official source**:
    - **BIPAD Portal incident**: press **Find on BIPAD**. Junkiri lists the verified incidents of that kind in the palika's district, newest first, with the families affected. Choose **Link this incident**. If it is not listed, type the **BIPAD incident number** and press **Look up**.

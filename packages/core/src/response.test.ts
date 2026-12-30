@@ -6,7 +6,7 @@ import { seededRandom } from "./ids";
 import { publicTotals } from "./privacy";
 import { currentResponse, project } from "./projections";
 import { situationReport } from "./report";
-import type { ResponseDetails } from "./response";
+import { BIPAD_HAZARD, HAZARDS, type ResponseDetails } from "./response";
 import { authorize, parseIncoming } from "./schemas";
 import type { Actor } from "./types";
 
@@ -70,6 +70,16 @@ describe("response validation", () => {
   it("accepts a BIPAD incident or a decision with its reference", () => {
     expect(parse(fromBipad).ok).toBe(true);
     expect(parse(fromCommittee).ok).toBe(true);
+  });
+
+  it("accepts every kind of disaster, not only floods, and rejects an unknown one", () => {
+    for (const hazard of HAZARDS) expect(parse({ ...fromCommittee, hazard }).ok).toBe(true);
+    expect(HAZARDS).toEqual(expect.arrayContaining(["flood", "landslide", "earthquake", "fire", "windstorm", "coldwave", "other"]));
+    expect(parse({ ...fromCommittee, hazard: "meteor" }).ok).toBe(false);
+  });
+
+  it("maps each disaster to BIPAD's own hazard id, and other to none", () => {
+    expect(BIPAD_HAZARD).toEqual({ flood: 11, landslide: 17, earthquake: 8, fire: 10, windstorm: 24, coldwave: 6, other: null });
   });
 
   it("needs the BIPAD incident when the source is BIPAD", () => {

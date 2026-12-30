@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { bipadIncidentUrl, pointsFromTable, type PointsKey, type PublicResponse, type PublicWard } from "@junkiri/core";
 import { formatNumber, I18nProvider, translate, useI18n, type Lang, type MessageKey } from "@junkiri/i18n";
 import { api, ApiError, OfflineError, usePublicPalika, usePublicPalikas, type PublicPalika } from "@junkiri/sync";
-import { Action, Choice, Field, Firefly, Icon, Mark, Wordmark } from "@junkiri/ui";
+import { Action, Choice, Field, Firefly, Icon, Link, Mark, Wordmark } from "@junkiri/ui";
 import { reliefNews, type Snapshot } from "./news";
-import { prefersLessMotion, scrollToTop, useReveal, useSmoothScroll } from "./motion";
+import { holdScroll, prefersLessMotion, scrollToTop, useReveal, useSmoothScroll } from "./motion";
 import { PHOTOS, Photo } from "./photos";
 import s from "./public.module.css";
 
@@ -106,6 +106,34 @@ function Page() {
     return () => clearInterval(timer);
   }, [running]);
   const { data, error: stale } = usePublicPalika(id);
+  // The top bar stays; past the top of the hero it takes a solid background so words stay readable.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(scrollY > 24);
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => removeEventListener("scroll", on);
+  }, []);
+  const [howOpen, setHowOpen] = useState(() => location.hash === "#how");
+  useEffect(() => {
+    // Caught before the smooth scroll sees it: #how is a panel, not a place on the page.
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest('a[href="#how"]') : null;
+      if (!a) return;
+      e.preventDefault();
+      e.stopPropagation();
+      history.replaceState(null, "", "#how");
+      setHowOpen(true);
+    };
+    const onHash = () => setHowOpen(location.hash === "#how");
+    document.addEventListener("click", onClick, true);
+    addEventListener("hashchange", onHash);
+    return () => { document.removeEventListener("click", onClick, true); removeEventListener("hashchange", onHash); };
+  }, []);
+  const closeHow = () => {
+    setHowOpen(false);
+    if (location.hash === "#how") history.replaceState(null, "", location.pathname + location.search);
+  };
   const pick = (next: string) => {
     setAuto(false);
     setChosen(next);
@@ -137,8 +165,15 @@ function Page() {
 
   return (
     <div className={s.page}>
-      <header className={s.top}>
+      <header className={`${s.top} ${scrolled ? s.topSolid : ""}`}>
         <Wordmark />
+        {data && (
+          <nav className={s.nav} aria-label={t("pi.nav.label")}>
+            <a href="#how">{t("pi.nav.how")}</a>
+            <a href="#apps">{t("pi.nav.apps")}</a>
+            <a href="#missed" className={s.navReport}>{t("pi.nav.report")}</a>
+          </nav>
+        )}
         <span className={s.topRight}>
           {list && list.length > 1 && id ? (
             <label className={s.pick}>
@@ -167,6 +202,7 @@ function Page() {
         )}
       </main>
       <Footer list={list} current={data?.palika ?? null} />
+      <HowItWorks open={howOpen} onClose={closeHow} />
     </div>
   );
 }
@@ -195,6 +231,7 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
           </>
         )}
         <div className={s.heroText}>
+          <p className={s.pitch}>{t("pi.pitch")}</p>
           {cycle}
           <h1 className={s.palika} id="pi-name">{name}</h1>
           {data.totals.response && <ResponseLine response={data.totals.response} />}
@@ -235,7 +272,15 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
               {totals.nothing > 0 && <p className={s.first}>{t("pi.nothing", { n: n(totals.nothing) })}</p>}
             </>
           )}
-          <p className={s.muted}>{stale ? t("pi.stale") : t("pi.updated", { time: time(data.updatedAt) })}</p>
+          <div className={s.ctas}>
+            <Link href="#how" size="large">{t("pi.cta.how")}</Link>
+            <Link href="#missed">{t("pi.cta.report")}</Link>
+          </div>
+          <p className={`${s.muted} ${s.updated}`}>
+            {!stale && <span className={s.liveDot} aria-hidden="true" />}
+            {!stale && <span className={s.liveWord}>{t("pi.live")}</span>}
+            {stale ? t("pi.stale") : t("pi.updated", { time: time(data.updatedAt) })}
+          </p>
         </div>
       </section>
 
@@ -278,22 +323,135 @@ function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cy
                       <span className={s.item}><Icon name={k} size={34} className={s.itemIcon} />{t(`item.${k}`)}</span>
                       <Tally given={stock.handedOver[k]} left={stock.remaining[k]} per={unit} />
                     </th>
-                    <td className={s.num}>{n(stock.received[k])}</td>
-                    <td className={s.num}>{n(stock.handedOver[k])}</td>
-                    <td className={`${s.num} ${s.leftNum} ${stock.remaining[k] === 0 ? s.warn : ""}`}>{n(stock.remaining[k])}</td>
+                    <td className={s.num} data-label={t("pi.stock.received")}>{n(stock.received[k])}</td>
+                    <td className={s.num} data-label={t("pi.stock.handedOver")}>{n(stock.handedOver[k])}</td>
+                    <td className={`${s.num} ${s.leftNum} ${stock.remaining[k] === 0 ? s.warn : ""}`} data-label={t("pi.stock.remaining")}>{n(stock.remaining[k])}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           <p className={s.muted}>{unit > 1 ? t("pi.stock.unit.many", { n: n(unit) }) : t("pi.stock.unit.one")}</p>
-          <Channels tokens={data.totals.tokens} />
+          {data.totals.tokens && <Channels tokens={data.totals.tokens} />}
         </div>
       </section>
 
       {/* 5. Not on the list? Beside flooded homes. */}
       <Missed key={data.palika.id} palikaId={data.palika.id} wards={data.palika.wards} contact={data.palika.contact} smsNumber={data.palika.smsNumber ?? null} />
     </>
+  );
+}
+
+// How it works: its own panel, opened from the top bar or the hero, never in the page's flow.
+// A native modal dialog: focus moves in and stays, Escape closes, focus returns to the link.
+const STEPS = [
+  { i: 1, fly: "nothing", icon: "phone" },
+  { i: 2, fly: "nothing", icon: "search" },
+  { i: 3, fly: "token", icon: "paper" },
+  { i: 4, fly: "received", icon: "handover" },
+] as const;
+const WHO = ["vol", "office", "partner", "family", "public"] as const;
+const PROMISES = [
+  { k: "first", icon: "check" },
+  { k: "private", icon: "user" },
+  { k: "offline", icon: "offline" },
+  { k: "official", icon: "alert" },
+  { k: "people", icon: "sync" },
+] as const;
+function HowItWorks({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t, n } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) { d.showModal(); d.scrollTop = 0; }
+    if (!open && d.open) d.close();
+    holdScroll(open);
+    return () => holdScroll(false);
+  }, [open]);
+  const goReport = () => { onClose(); setTimeout(() => document.getElementById("missed")?.scrollIntoView({ behavior: prefersLessMotion() ? "auto" : "smooth" }), 50); };
+  return (
+    <dialog
+      ref={ref}
+      className={s.howDialog}
+      aria-labelledby="how-title"
+      data-lenis-prevent=""
+      onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className={s.howPanel}>
+        <div className={s.howBar}>
+          <span className={s.howEyebrow}>{t("pi.how.title")}</span>
+          <button type="button" className={s.howClose} onClick={onClose} aria-label={t("pi.how.close")}>
+            <Icon name="close" size={22} />
+          </button>
+        </div>
+
+        <header className={s.howHead}>
+          <Mark size={88} lit={0.85} flutter className={s.howMark} />
+          <h2 className={s.howTitle} id="how-title">{t("pi.how.headline")}</h2>
+          <p className={s.howLead}>{t("pi.how.lead")}</p>
+        </header>
+
+        <section className={s.howPart} aria-labelledby="how-steps">
+          <h3 className={s.howPartTitle} id="how-steps">{t("pi.how.stepsTitle")}</h3>
+          <ol className={s.how}>
+            {STEPS.map(({ i, fly, icon }) => (
+              <li key={i} className={s.step} style={{ ["--d" as string]: `${i * 120}ms` }}>
+                <span className={s.stepTop}>
+                  <span className={s.stepNum}>{n(i)}</span>
+                  <Icon name={icon} size={22} className={s.stepIcon} />
+                  <Firefly status={fly} size="m" pulse={fly === "received"} />
+                </span>
+                <h4 className={s.stepTitle}>{t(`pi.how.${i}.t`)}</h4>
+                <p className={s.stepBody}>{t(`pi.how.${i}.b`)}</p>
+                <ul className={s.stepMore}>
+                  <li>{t(`pi.how.${i}.a`)}</li>
+                  <li>{t(`pi.how.${i}.c`)}</li>
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={s.howPart} aria-labelledby="how-who">
+          <h3 className={s.howPartTitle} id="how-who">{t("pi.how.whoTitle")}</h3>
+          <dl className={s.who}>
+            {WHO.map((k) => (
+              <div key={k} className={s.whoItem}>
+                <dt>{t(`pi.how.who.${k}.t`)}</dt>
+                <dd>{t(`pi.how.who.${k}.b`)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className={s.howPart} aria-labelledby="how-rules">
+          <h3 className={s.howPartTitle} id="how-rules">{t("pi.how.rulesTitle")}</h3>
+          <ul className={s.promises}>
+            {PROMISES.map(({ k, icon }) => (
+              <li key={k} className={s.promise}>
+                <Icon name={icon} size={22} className={s.promiseIcon} />
+                <span>
+                  <strong>{t(`pi.how.r.${k}.t`)}</strong>
+                  <span>{t(`pi.how.r.${k}.b`)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <footer className={s.howFoot}>
+          <h3 className={s.howPartTitle}>{t("pi.how.ctaTitle")}</h3>
+          <div className={s.howCtas}>
+            <Link onClick={goReport} size="large">{t("pi.cta.report")}</Link>
+            <Link href="/volunteer/">{t("pi.apps.volunteer")}</Link>
+            <Link href="/palika/">{t("pi.apps.palika")}</Link>
+          </div>
+          <button type="button" className={s.textBtn} onClick={onClose}>{t("pi.how.close")}</button>
+        </footer>
+      </div>
+    </dialog>
   );
 }
 
@@ -690,7 +848,8 @@ function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; war
           <SmsHow number={smsNumber} />
         </div>
       </div>
-      <form className={s.form} autoComplete="off" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <form className={s.form} autoComplete="off" aria-labelledby="missed-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <h3 className={s.formTitle} id="missed-form">{t("pi.missed.formTitle")}</h3>
         <label className={s.selectField}>
           <span className={s.label}>{t("pi.missed.ward")}</span>
           <select className={s.select} value={f.ward} onChange={set("ward")} required>
@@ -703,7 +862,10 @@ function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; war
         <Field label={t("pi.missed.phone")} value={f.phone} onChange={set("phone")} type="tel" inputMode="tel" maxLength={20} />
         <Field label={t("pi.missed.note")} value={f.note} onChange={set("note")} maxLength={300} />
         {msg && <p className={msg.ok ? s.ok : s.warn} role="status">{t(msg.key)}{!msg.ok && contact ? ` ${contact}` : ""}</p>}
-        <div><Action type="submit" disabled={busy || !f.ward || !f.head.trim()}>{t("pi.missed.send")}</Action></div>
+        <div className={s.sendRow}>
+          <Action type="submit" disabled={busy || !f.ward || !f.head.trim()}>{t("pi.missed.send")}</Action>
+          {!busy && (!f.ward || !f.head.trim()) && <p className={s.muted}>{t("pi.missed.needs")}</p>}
+        </div>
       </form>
     </section>
   );
@@ -740,16 +902,16 @@ function Apps() {
 
 // The disaster this relief is for, and on whose word: counts and names stay out.
 function ResponseLine({ response: r }: { response: PublicResponse }) {
-  const { t, n, date, digits } = useI18n();
+  const { t, n, dual, digits } = useI18n();
   const b = r.source.bipad;
   return (
     <p className={s.respLine}>
-      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: date(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
+      <span>{t("pi.resp.line", { hazard: t(`hazard.${r.hazard}`), date: dual(r.startedOn), wards: r.wards.map((w) => n(w)).join(", ") })}</span>
       <span className={s.respSrc}>
         {t("pi.resp.source", { source: b ? t("pi.resp.bipad", { id: digits(b.id) }) : t(`src.${r.source.kind}`) })}
         {b && <> <a href={bipadIncidentUrl(b.id)} target="_blank" rel="noreferrer noopener">{t("p.resp.bipad.open")}</a></>}
       </span>
-      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: date(r.closedOn) })}</span>}
+      {r.closedOn && <span className={s.respSrc}>{t("pi.resp.closed", { date: dual(r.closedOn) })}</span>}
     </p>
   );
 }
@@ -819,11 +981,12 @@ function Footer({ list, current }: { list: readonly PublicPalika["palika"][] | n
           <ul className={s.footLinks}>
             <li><a href="#missed">{t("pi.foot.report")}</a></li>
           </ul>
-          <SmsHow number={current?.smsNumber ?? null} />
+          <p className={s.muted}>{current?.smsNumber ? t("pi.sms.to", { number: current.smsNumber }) : t("pi.sms.toPalika")}</p>
         </section>
         <section>
           <h2 className={s.footTitle}>{t("pi.foot.use")}</h2>
           <ul className={s.footLinks}>
+            <li><a href="#how">{t("pi.nav.how")}</a></li>
             <li><a href="/palika/">{t("pi.staff")}</a></li>
             <li><a href="/volunteer/">{t("pi.volunteers")}</a></li>
           </ul>

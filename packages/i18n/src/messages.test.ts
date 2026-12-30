@@ -35,7 +35,7 @@ describe("messages", () => {
 
 describe("dates and ids", () => {
   it("writes a day with Nepali month names and digits, whatever the browser knows", async () => {
-    const { formatDate, formatDigits, formatTime } = await import("./text");
+    const { formatBs, formatDate, formatDigits, formatTime } = await import("./text");
     expect(formatDate("en", "2026-12-26")).toBe("26 Dec 2026");
     expect(formatDate("ne", "2026-12-26")).toBe("२६ डिसेम्बर २०२६");
     // Nepal time: 20:00 UTC on 31 Dec is already 1 January there.
@@ -44,5 +44,9 @@ describe("dates and ids", () => {
     expect(formatDigits("en", 93089)).toBe("93089");
     // Times too: 03:00 UTC is 08:45 in Kathmandu.
     expect(formatTime("ne", "2026-12-28T03:00:00Z")).toBe("२८ डिसेम्बर, ०८:४५");
+    // Bikram Sambat, as offices write it; nothing outside the supported years.
+    expect(formatBs("ne", "2026-12-26")).toBe("११ पुस २०८३");
+    expect(formatBs("en", "2026-12-26")).toBe("11 Poush 2083 BS");
+    expect(formatBs("en", "1990-01-01")).toBe("");
   });
 });

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
+import { formatBs, formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
 
-export { formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
+export { formatBs, formatDate, formatDigits, formatNumber, formatTime, translate, type Lang, type MessageKey } from "./text";
 export { replySms, smsItems, tokenSms, type SmsItems, type SmsReply } from "./sms";
 
 const STORAGE_KEY = "junkiri.lang";
@@ -23,6 +23,10 @@ interface I18n {
   n: (value: number) => string;
   time: (iso: string) => string;
   date: (iso: string) => string;
+  // The same day in Bikram Sambat; empty outside the supported years.
+  bs: (iso: string) => string;
+  // Both calendars: Bikram Sambat first in Nepali, Gregorian first in English.
+  dual: (iso: string) => string;
   // Ids and codes: the reader's digits, never grouped.
   digits: (value: number | string) => string;
 }
@@ -59,6 +63,11 @@ export function I18nProvider({ children, initial = "en" }: { children: ReactNode
       n: (v) => formatNumber(lang, v),
       time: (iso) => formatTime(lang, iso),
       date: (iso) => formatDate(lang, iso),
+      bs: (iso) => formatBs(lang, iso),
+      dual: (iso) => {
+        const b = formatBs(lang, iso), d = formatDate(lang, iso);
+        return !b ? d : lang === "ne" ? `${b} (${d})` : `${d} (${b})`;
+      },
       digits: (v) => formatDigits(lang, v),
     }),
     [lang, setLang],

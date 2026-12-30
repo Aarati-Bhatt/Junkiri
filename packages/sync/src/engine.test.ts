@@ -4,14 +4,9 @@ import Dexie from "dexie";
 import { createApp } from "@junkiri/api";
 import { pgliteDb } from "@junkiri/api/db";
 import { migrate } from "@junkiri/api/migrations";
-<<<<<<< HEAD
-import { makeEvent, namuna, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
-import { SyncEngine } from "./engine";
-=======
 import { makeEvent, project, seededRandom, type Actor, type JunkiriEvent } from "@junkiri/core";
 import * as namuna from "@junkiri/core/fixtures";
 import { SyncEngine, wipeAccount } from "./engine";
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 import { createApi, type FetchLike } from "./http";
 
 // The real API in-process on PGlite; the engine talks to it through a fetch
@@ -112,8 +107,6 @@ describe("sync engine against the real API", () => {
     await phone.destroy();
     expect(await Dexie.exists(name)).toBe(false);
   });
-<<<<<<< HEAD
-=======
 
   it("signing out in one tab ends the other tabs too, and nothing is downloaded again", async () => {
     const tabA = await volunteer("Two tabs", [3]);
@@ -153,5 +146,4 @@ describe("sync engine against the real API", () => {
     await wipeAccount(phone.account);
     expect(await Dexie.exists(phone.db.name)).toBe(false);
   });
->>>>>>> eeea343364ca506bdbfaff21af2a2feee2d1c9b3
 });

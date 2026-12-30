@@ -17,7 +17,8 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,woff2,svg,png,webmanifest}"],
-        globIgnores: ["**/*-latin-ext-*", "**/*-vietnamese-*", "**/*-cyrillic*", "**/*-greek*", "**/*-symbols2-*"],
+        // og.png is the share preview: for link cards, not for phones to keep offline.
+        globIgnores: ["og.png", "**/*-latin-ext-*", "**/*-vietnamese-*", "**/*-cyrillic*", "**/*-greek*", "**/*-symbols2-*"],
         navigateFallback: "/volunteer/index.html",
         navigateFallbackAllowlist: [/^\/volunteer\//],
         navigateFallbackDenylist: [/^\/api\//],

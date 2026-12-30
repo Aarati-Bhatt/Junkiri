@@ -3,14 +3,16 @@
 // management committee's decision. Junkiri records that decision; it never
 // makes it.
 
-export type Hazard = "flood" | "landslide" | "fire" | "other";
-export const HAZARDS: readonly Hazard[] = ["flood", "landslide", "fire", "other"];
+// Not only floods: the disasters that most often leave families needing relief in Nepal.
+export type Hazard = "flood" | "landslide" | "earthquake" | "fire" | "windstorm" | "coldwave" | "other";
+export const HAZARDS: readonly Hazard[] = ["flood", "landslide", "earthquake", "fire", "windstorm", "coldwave", "other"];
 
 export type SourceKind = "bipad" | "dhm" | "committee" | "other";
 export const SOURCE_KINDS: readonly SourceKind[] = ["bipad", "committee", "dhm", "other"];
 
 // BIPAD hazard ids, from bipadportal.gov.np/api/v1/hazard/ (read 30 Dec 2026).
-export const BIPAD_HAZARD: Record<Hazard, number | null> = { flood: 11, landslide: 17, fire: 10, other: null };
+// BIPAD's own hazard ids, from GET /api/v1/hazard/.
+export const BIPAD_HAZARD: Record<Hazard, number | null> = { flood: 11, landslide: 17, earthquake: 8, fire: 10, windstorm: 24, coldwave: 6, other: null };
 
 // Official counts copied from BIPAD's loss record when the incident was linked.
 // Counts only: BIPAD's loss record holds no names.
