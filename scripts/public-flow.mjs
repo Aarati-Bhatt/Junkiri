@@ -37,7 +37,7 @@ try {
 
   // A neighbour reports a missed family.
   const who = `Public Test ${Date.now() % 100000}`;
-  await page.select("select", "3");
+  await page.select("form select", "3");
   const typeInto = async (label, value) => {
     const id = await page.evaluate((l) => [...document.querySelectorAll("label")].find((x) => x.innerText.trim() === l)?.htmlFor, label);
     await page.type(`[id="${id}"]`, value);
@@ -46,7 +46,7 @@ try {
   await typeInto("Tole", "Kulo Tole");
   await page.evaluate(() => [...document.querySelectorAll("button[type=submit]")][0].click());
   await waitText("Sent. The ward office will check.");
-  const cleared = await page.evaluate(() => [...document.querySelectorAll("input")].every((i) => i.value === ""));
+  const cleared = await page.evaluate(() => [...document.querySelectorAll("form input")].every((i) => i.value === ""));
   if (!cleared) throw new Error("form not cleared after sending");
   if (page.url().includes(encodeURIComponent(who)) || (await page.evaluate((w) => JSON.stringify({ ...localStorage }).includes(w), who))) throw new Error("report kept in the URL or storage");
   step("Report sent; the form is cleared and nothing is kept in the URL or on the device");
