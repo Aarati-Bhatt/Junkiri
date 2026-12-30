@@ -24,6 +24,7 @@ describe("toCsv", () => {
 
   it("never lets a text cell start a formula", () => {
     expect(body(toCsv([["=HYPERLINK(1)", "+1", "-2", "@x"]]))).toBe("'=HYPERLINK(1),'+1,'-2,'@x\r\n");
+    expect(body(toCsv([["\tcmd", "\rcmd"]]))).toBe("'\tcmd,\"'\rcmd\"\r\n");
     // Numbers stay numbers, negative ones included.
     expect(body(toCsv([[-2]]))).toBe("-2\r\n");
   });

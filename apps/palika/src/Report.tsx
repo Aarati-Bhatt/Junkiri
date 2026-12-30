@@ -1,4 +1,4 @@
-import { situationReport, type ItemCounts, type RemovalCategory } from "@junkiri/core";
+import { publicTotals, situationReport, type ItemCounts, type RemovalCategory } from "@junkiri/core";
 import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { Action, Wordmark } from "@junkiri/ui";
 import type { Ctx } from "./context";
@@ -36,7 +36,7 @@ export function Report({ ctx }: { ctx: Ctx }) {
         {/* The district's copy is palika-wide, so only the palika office makes it. */}
         {wide && (
           <>
-            <Action variant="quiet" onClick={() => saveCsv(districtCsv(ctx.state, ctx.session.palika, lang, now), `junkiri-${ctx.session.palika.id}-district-${now.toISOString().slice(0, 10)}.csv`)}>{t("p.rep.csv")}</Action>
+            <Action variant="quiet" onClick={() => saveCsv(districtCsv(publicTotals(ctx.state, ctx.session.palika.id, undefined, ctx.session.palika.wards), ctx.session.palika, lang, now), `junkiri-${ctx.session.palika.id}-district-${now.toISOString().slice(0, 10)}.csv`)}>{t("p.rep.csv")}</Action>
             <span className={s.secondary}>{t("p.rep.csvHint")}</span>
           </>
         )}

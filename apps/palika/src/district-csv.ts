@@ -1,15 +1,16 @@
-import { publicTotals, toCsv, type Cell, type State } from "@junkiri/core";
+import { toCsv, type Cell, type PublicTotals } from "@junkiri/core";
 import { translate, type Lang, type MessageKey } from "@junkiri/i18n";
 
 const ITEMS = ["food", "tarp", "hygiene"] as const;
 
-// The district's copy of the situation: built only from publicTotals, so it has
-// the same small-number rule as the public page (people counts below 3 are left
-// empty, small removal reasons are grouped) and no name, phone, tole or code.
-// Never from the internal situation report, which does not hide small counts.
-export function districtCsv(state: State, palika: { id: string; nameEn: string; nameNe: string; district: string; wards: number }, lang: Lang, now: Date): string {
+// The district's copy of the situation: exactly the numbers on the public page.
+// It takes publicTotals, not the family list, so it cannot reach a name, phone,
+// tole or code. Like the public page it leaves out people counts and removals:
+// two copies a day apart could show what one family added or that one was
+// removed (docs/ecosystem.md, section 7). Never from the internal situation
+// report, which does not hide small counts.
+export function districtCsv(p: PublicTotals, palika: { nameEn: string; nameNe: string; district: string }, lang: Lang, now: Date): string {
   const t = (k: MessageKey, v?: Record<string, string | number>) => translate(lang, k, v);
-  const p = publicTotals(state, palika.id, undefined, palika.wards);
   const r = p.response;
   const rows: Cell[][] = [
     [t("p.csv.palika"), lang === "ne" ? palika.nameNe : palika.nameEn],
@@ -26,11 +27,9 @@ export function districtCsv(state: State, palika: { id: string; nameEn: string; 
     if (r.source.bipad) rows.push([t("p.csv.bipad"), r.source.bipad.id]);
     if (r.closedOn) rows.push([t("p.csv.closed"), r.closedOn]);
   }
-  rows.push([], [t("p.csv.ward"), t("p.csv.families"), t("pi.legend.received"), t("pi.legend.token"), t("pi.legend.nothing"), t("p.csv.removed"), t("p.csv.women"), t("p.csv.children"), t("p.csv.elderly"), t("p.csv.disabled")]);
-  for (const w of p.wards) {
-    rows.push([w.ward, w.families, w.received, w.token, w.nothing, w.removed, w.people?.women ?? null, w.people?.childrenUnder5 ?? null, w.people?.elderly ?? null, w.people?.disabled ?? null]);
-  }
-  rows.push([t("p.csv.total"), p.totals.families, p.totals.received, p.totals.token, p.totals.nothing, p.totals.removed]);
+  rows.push([], [t("p.csv.ward"), t("p.csv.families"), t("pi.legend.received"), t("pi.legend.token"), t("pi.legend.nothing")]);
+  for (const w of p.wards) rows.push([w.ward, w.families, w.received, w.token, w.nothing]);
+  rows.push([t("p.csv.total"), p.totals.families, p.totals.received, p.totals.token, p.totals.nothing]);
   rows.push([], [t("p.csv.item"), t("pi.stock.received"), t("pi.stock.handedOver"), t("pi.stock.remaining")]);
   for (const k of ITEMS) rows.push([t(`item.${k}`), p.stock.received[k], p.stock.handedOver[k], p.stock.remaining[k]]);
   rows.push([], [t("p.csv.note")]);
