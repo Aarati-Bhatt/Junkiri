@@ -32,6 +32,8 @@ The strings themselves live in the Figma variable collection **Language**, mode 
 | Response and BIPAD | `office.hist.response.*`, `hazard.*`, `src.*`, `p.resp.*`, `pi.resp.*` | 2026-12-30 | Is प्रतिकार्य the usual word for a relief response, or is उद्धार तथा राहत कार्य clearer? Check the official names of DHM (जल तथा मौसम विज्ञान विभाग) and the committee. `pi.resp.*` is public |
 | Installing the apps | `install.*`, `pi.apps.*` | 2026-12-30 | Is इन्स्टल understood, or is स्थापना गर्नुहोस् better? The menu names (Share, Add to Home Screen, Install app) stay in English because phones show them in English |
 | Today dashboard | `p.dash.*` | 2026-12-30 | Short labels on the console. Check that `p.dash.day` (औँ दिन) and `p.dash.att.*` read naturally |
+| Disaster types | `hazard.earthquake`, `hazard.windstorm`, `hazard.coldwave`, `pi.pitch`, `pi.how.headline`, `pi.how.lead`, `pi.photosNote` | 2026-12-30 | Hazard names taken from BIPAD's own Nepali (भूकम्प, हुरी बतास, शीतलहर). Not only floods now: check विपद् wording |
+| Public page polish | `pi.nav.*`, `pi.pitch`, `pi.cta.*`, `pi.how.*`, `pi.missed.formTitle`, `pi.missed.needs`, `pi.live` | 2026-12-30 | Top bar, hero pitch, the How it works panel, report form. Check that "जुनकिरी बल्छ" reads naturally, and "चार कदम" (not चरण, which means a round here) |
 | SMS | `sms.token`, `sms.item.*` | 2026-12-29 | Shortened to fit 2 SMS parts (134 characters) |
 
 ## Sign-off log
