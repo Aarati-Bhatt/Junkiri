@@ -117,7 +117,7 @@ function Missed({ ctx, report: m }: { ctx: Ctx; report: MissedReport }) {
           <span className={s.secondary}>{t("ward.label", { n: n(m.ward) })}{t("sep")}{m.tole}</span>
           <span className={s.secondary}>{m.phone ?? "—"}</span>
           {m.note && <span className={s.secondary}>{t("p.dec.missedNote", { note: m.note })}</span>}
-          <span className={s.muted}>{t("p.dec.missedFrom", { time: time(m.at) })}</span>
+          <span className={s.muted}>{t(m.via === "sms" ? "p.dec.missedSms" : "p.dec.missedFrom", { time: time(m.at) })}</span>
         </div>
       </div>
       {!ctx.may("answer_missed") ? <p className={s.muted}>{t("office.cannot")}</p> : open ? (

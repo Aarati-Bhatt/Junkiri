@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { generateToken, planRound, secureRandom, type ItemCounts } from "@junkiri/core";
-import { translate, useI18n, type Lang } from "@junkiri/i18n";
+import { tokenSms, translate, useI18n, type Lang } from "@junkiri/i18n";
 import { Action, Firefly, Wordmark } from "@junkiri/ui";
 import type { Ctx } from "./context";
+import { TokenQr } from "./TokenQr";
 import s from "./palika.module.css";
 
 const ITEMS = ["food", "tarp", "hygiene"] as const;
@@ -46,8 +47,9 @@ export function Round({ ctx }: { ctx: Ctx }) {
 
   const first = issued[0] ? ctx.state.tokens.get(issued[0]) : undefined;
   const firstFam = first ? ctx.state.families.get(first.familyId) : undefined;
+  // The same builder the server uses, so this is exactly what the family gets.
   const sms = (l: Lang) => first && firstFam
-    ? translate(l, "sms.token", { code: first.code, items: itemList(l, first.items, true), place: translate(l, "office.round.place", { n: num(l, firstFam.details.ward) }), window: translate(l, "office.round.window") })
+    ? tokenSms(l, { code: first.code, items: first.items, ward: firstFam.details.ward })
     : "";
 
   return (
@@ -105,6 +107,17 @@ export function Round({ ctx }: { ctx: Ctx }) {
               <>
                 <p className={s.note}>{t("p.round.printWarn")}</p>
                 <div className={s.buttons}><Action variant="secondary" onClick={() => void printSlips()}>{t("p.round.print")}</Action></div>
+                {/* The family's half only: no name, so nothing is printed and nothing needs recording.
+                    Lets a volunteer phone scan a code from this screen. */}
+                <details className={s.slipPreview}>
+                  <summary>{t("p.round.qrPreview")}</summary>
+                  <div className={s.slipGrid}>
+                    {paper.slice(0, 6).map((x) => {
+                      const ward = ctx.state.families.get(x.familyId)?.details.ward;
+                      return ward ? <div key={x.code} className={s.slip}><SlipFace code={x.code} items={x.items} ward={ward} /></div> : null;
+                    })}
+                  </div>
+                </details>
               </>
             )}
           </div>
@@ -123,13 +136,7 @@ export function Round({ ctx }: { ctx: Ctx }) {
                     <span>{t("ward.label", { n: n(fam.details.ward) })}{t("sep")}<span className={s.num}>{x.code}</span></span>
                   </div>
                   <span className={s.cut}>{t("p.round.cut")}</span>
-                  <div className={s.slipPart}>
-                    <Wordmark />
-                    <span className={s.legend}>{t("p.round.slip")}</span>
-                    <span className={s.slipCode}>{x.code}</span>
-                    <span>{itemList(lang, { ...{ food: 0, tarp: 0, hygiene: 0 }, ...x.items })}</span>
-                    <span>{t("office.round.place", { n: n(fam.details.ward) })}, {t("office.round.window")}</span>
-                  </div>
+                  <SlipFace code={x.code} items={x.items} ward={fam.details.ward} />
                 </div>
               );
             })}
@@ -137,5 +144,23 @@ export function Round({ ctx }: { ctx: Ctx }) {
         </>
       )}
     </>
+  );
+}
+
+// The family's half of a paper slip. The QR holds only the code; the code is
+// also printed in large type, so a volunteer without a camera can type it.
+function SlipFace({ code, items, ward }: { code: string; items: Partial<ItemCounts>; ward: number }) {
+  const { t, n, lang } = useI18n();
+  return (
+    <div className={s.slipFace}>
+      <div className={s.slipPart}>
+        <Wordmark />
+        <span className={s.legend}>{t("p.round.slip")}</span>
+        <span className={s.slipCode}>{code}</span>
+        <span>{itemList(lang, { food: 0, tarp: 0, hygiene: 0, ...items })}</span>
+        <span>{t("office.round.place", { n: n(ward) })}, {t("office.round.window")}</span>
+      </div>
+      <TokenQr code={code} label={t("p.round.qrLabel", { code })} />
+    </div>
   );
 }
