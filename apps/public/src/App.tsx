@@ -709,6 +709,35 @@ function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; war
   );
 }
 
+// The two apps, each installed on its own from its own page.
+function Apps() {
+  const { t } = useI18n();
+  const apps = [
+    { href: "/volunteer/", icon: "/icons/volunteer-192.png", title: t("pi.apps.volunteer"), body: t("pi.apps.volunteerBody") },
+    { href: "/palika/", icon: "/icons/palika-192.png", title: t("pi.apps.palika"), body: t("pi.apps.palikaBody") },
+  ];
+  return (
+    <section className={s.apps} id="apps" aria-labelledby="apps-title" data-reveal="">
+      <div className={s.appsHead}>
+        <h2 className={s.footTitle} id="apps-title">{t("pi.apps.title")}</h2>
+        <p className={s.lead}>{t("pi.apps.lead")}</p>
+      </div>
+      <div className={s.appsGrid}>
+        {apps.map((a) => (
+          <a key={a.href} href={a.href} className={s.appCard}>
+            <img src={a.icon} alt="" width={64} height={64} className={s.appIcon} />
+            <span className={s.appText}>
+              <strong>{a.title}</strong>
+              <span>{a.body}</span>
+              <span className={s.appOpen}>{t("pi.apps.open")}<Icon name="chevron" size={16} /></span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // The disaster this relief is for, and on whose word: counts and names stay out.
 function ResponseLine({ response: r }: { response: PublicResponse }) {
   const { t, n, date, digits } = useI18n();
@@ -776,6 +805,7 @@ function Footer({ list, current }: { list: readonly PublicPalika["palika"][] | n
   const across = useAcross(list);
   return (
     <footer className={s.foot}>
+      <Apps />
       <div className={s.footTop} data-reveal="">
         <Mark size={96} lit={across && across.b ? across.a / across.b : 0.4} flutter className={s.footMark} />
         <div className={s.footLead}>

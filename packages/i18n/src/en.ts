@@ -530,6 +530,20 @@ export const en = {
   "pi.resp.source": "Official source: {{source}}",
   "pi.resp.bipad": "BIPAD incident {{id}}",
 
+  // Install the apps
+  "install.volunteer": "Install the volunteer app",
+  "install.palika": "Install the palika console",
+  "install.separate": "The volunteer app and the palika console install as two separate apps, each with its own icon.",
+  "install.ios": "On iPhone or iPad, in Safari: tap Share, then Add to Home Screen.",
+  "install.manual": "In Chrome or Edge: open the browser menu (⋮), then Install app or Add to Home screen. On a laptop, the install icon is at the right of the address bar.",
+  "pi.apps.title": "The apps",
+  "pi.apps.lead": "Two apps, installed separately. Neither shows family names to anyone who should not see them.",
+  "pi.apps.volunteer": "Volunteer app",
+  "pi.apps.volunteerBody": "For volunteers on a phone. Registers families and hands over relief with no signal, then sends when signal returns. Needs an enrolment code from the palika.",
+  "pi.apps.palika": "Palika console",
+  "pi.apps.palikaBody": "For ward and palika staff and partners, on a laptop or phone. Decisions, rounds, tokens, SMS, the response and the daily report.",
+  "pi.apps.open": "Open and install",
+
 } as const;
 
 export type MessageKey = keyof typeof en;

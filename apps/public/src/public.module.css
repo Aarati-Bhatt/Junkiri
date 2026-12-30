@@ -283,3 +283,15 @@
 .respLine { display: grid; gap: var(--space-4); max-width: 40em; font-size: 16px; color: var(--color-text-secondary); }
 .respSrc { font-size: 14px; overflow-wrap: anywhere; }
 .respSrc a { color: var(--color-text-primary); text-underline-offset: 3px; }
+
+/* The apps, in the footer */
+.apps { display: grid; gap: var(--space-24); }
+.appsHead { display: grid; gap: var(--space-8); }
+.appsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1px; background: var(--color-border-subtle); border: 1px solid var(--color-border-subtle); }
+.appCard { display: grid; grid-template-columns: auto 1fr; gap: var(--space-16); align-items: start; padding: var(--space-24); background: var(--color-bg-surface); color: inherit; text-decoration: none; transition: background 0.2s var(--ease-reveal); }
+.appCard:hover { background: var(--color-bg-canvas); }
+.appCard:focus-visible { outline: 2px solid var(--color-text-primary); outline-offset: -2px; }
+.appIcon { width: 56px; height: 56px; display: block; }
+.appText { display: grid; gap: var(--space-8); min-width: 0; color: var(--color-text-secondary); font-size: 15px; }
+.appText strong { font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--color-text-primary); }
+.appOpen { display: inline-flex; align-items: center; gap: var(--space-4); font-weight: 600; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--color-border-strong); }

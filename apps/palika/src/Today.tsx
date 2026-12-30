@@ -2,7 +2,7 @@ import { isActive, wardTotals, type ItemCounts } from "@junkiri/core";
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { api, usePublicPalika } from "@junkiri/sync";
-import { Action, Firefly } from "@junkiri/ui";
+import { Action, Firefly, InstallApp } from "@junkiri/ui";
 import { errorKey, type Ctx } from "./context";
 import { ResponseCard } from "./Response";
 import s from "./palika.module.css";
@@ -19,6 +19,7 @@ export function Today({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
       <ResponseCard ctx={ctx} />
       <StaffToday ctx={ctx} waiting={waiting} />
       {demoAdmin && <DemoTools ctx={ctx} />}
+      <InstallApp app="palika" />
     </>
   );
 }
