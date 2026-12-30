@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { pointsFromTable, type PointsKey, type PublicWard } from "@junkiri/core";
 import { formatNumber, I18nProvider, translate, useI18n, type Lang, type MessageKey } from "@junkiri/i18n";
 import { api, ApiError, OfflineError, usePublicPalika, usePublicPalikas, type PublicPalika } from "@junkiri/sync";
 import { Action, Choice, Field, Firefly, Icon, Mark, Wordmark } from "@junkiri/ui";
 import { reliefNews, type Snapshot } from "./news";
+import { prefersLessMotion, scrollToTop, useReveal, useSmoothScroll } from "./motion";
 import { PHOTOS, Photo } from "./photos";
 import s from "./public.module.css";
 
@@ -13,6 +14,8 @@ import s from "./public.module.css";
 const DEMO_ID = "namuna-demo";
 const ITEMS = ["food", "tarp", "hygiene"] as const;
 const MAX_LIGHTS = 150;
+// How long each palika stays in the hero before the next one, when nobody chose one.
+const CYCLE_MS = 9000;
 type Lit = "received" | "token" | "nothing";
 const LIT: readonly Lit[] = ["received", "token", "nothing"];
 
@@ -59,18 +62,78 @@ function Heading({ k, id }: { k: MessageKey; id?: string }) {
 
 function Page() {
   const { t, toggle, lang } = useI18n();
+  useSmoothScroll();
+  useReveal();
   const { list, error } = usePublicPalikas();
   const [chosen, setChosen] = useState<string | null>(chosenFromUrl);
   // A real palika first; the fictional demo only when it is the only one, or asked for.
-  const id = chosen && list?.some((p) => p.id === chosen) ? chosen : list?.find((p) => p.id !== DEMO_ID)?.id ?? list?.[0]?.id ?? null;
+  const start = chosen && list?.some((p) => p.id === chosen) ? chosen : list?.find((p) => p.id !== DEMO_ID)?.id ?? list?.[0]?.id ?? null;
+  // With nobody's choice in the URL, the hero shows each palika in turn. It stops
+  // for a choice, the pause button, a reader scrolled past the hero, a hidden tab,
+  // and for anyone whose device asks for less motion (WCAG 2.2.2).
+  const [auto, setAuto] = useState(() => !chosenFromUrl());
+  const [paused, setPaused] = useState(prefersLessMotion);
+  const [turn, setTurn] = useState(0);
+  const [away, setAway] = useState(false);
+  const [runs, setRuns] = useState(0);
+  const ring = list ?? [];
+  const cycling = auto && ring.length > 1;
+  const base = Math.max(0, ring.findIndex((p) => p.id === start));
+  const id = cycling ? ring[(base + turn) % ring.length]!.id : start;
+  const running = cycling && !paused && !away;
+  // Typing in a form, or opening something, stops the cycle for good: switching
+  // palika rebuilds the page and would lose what someone was writing.
+  useEffect(() => {
+    if (!auto) return;
+    const stop = (e: Event) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (el?.closest("input, select, textarea, details, form")) setAuto(false);
+    };
+    document.addEventListener("focusin", stop);
+    document.addEventListener("pointerdown", stop);
+    return () => { document.removeEventListener("focusin", stop); document.removeEventListener("pointerdown", stop); };
+  }, [auto]);
+  useEffect(() => {
+    const on = () => setAway(scrollY > innerHeight * 0.5 || document.visibilityState === "hidden");
+    addEventListener("scroll", on, { passive: true });
+    document.addEventListener("visibilitychange", on);
+    return () => { removeEventListener("scroll", on); document.removeEventListener("visibilitychange", on); };
+  }, []);
+  useEffect(() => {
+    if (!running) return;
+    setRuns((r) => r + 1);
+    const timer = setInterval(() => setTurn((i) => i + 1), CYCLE_MS);
+    return () => clearInterval(timer);
+  }, [running]);
   const { data, error: stale } = usePublicPalika(id);
   const pick = (next: string) => {
+    setAuto(false);
     setChosen(next);
     const url = new URL(location.href);
     url.searchParams.set("palika", next);
     history.replaceState(null, "", url);
   };
   const name = (p: { nameEn: string; nameNe: string }) => (lang === "ne" ? p.nameNe : p.nameEn);
+  const cycle = cycling && id ? (
+    <div className={s.cycle} role="group" aria-label={t("pi.cycle.label")}>
+      <button type="button" className={s.cyclePause} onClick={() => setPaused(!paused)} aria-pressed={paused}>
+        <span aria-hidden="true" className={paused ? s.playIcon : s.pauseIcon} />
+        {paused ? t("pi.cycle.play") : t("pi.cycle.pause")}
+      </button>
+      <ol className={s.cycleList}>
+        {ring.map((p) => (
+          <li key={p.id}>
+            <button type="button" className={s.cycleItem} aria-current={p.id === id ? "true" : undefined} onClick={() => pick(p.id)}>
+              <span className={s.cycleBar} aria-hidden="true">
+                {p.id === id && <span key={`${turn}:${runs}`} className={s.cycleFill} style={{ animationDuration: `${CYCLE_MS}ms`, animationPlayState: running ? "running" : "paused" }} />}
+              </span>
+              <span className={s.cycleName}>{name(p)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  ) : null;
 
   return (
     <div className={s.page}>
@@ -90,7 +153,7 @@ function Page() {
       </header>
       <main>
         {/* Keyed by palika, so switching palika is never mistaken for news. */}
-        {data ? <Palika key={data.palika.id} data={data} stale={stale} /> : (
+        {data ? <Palika key={data.palika.id} data={data} stale={stale} cycle={cycle} /> : (
           <section className={s.hero}>
             <Photo photo={PHOTOS.triyuga} className={s.heroPhoto} eager />
             <div className={s.heroText}>
@@ -103,12 +166,12 @@ function Page() {
           </section>
         )}
       </main>
-      <Footer />
+      <Footer list={list} current={data?.palika ?? null} />
     </div>
   );
 }
 
-function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
+function Palika({ data, stale, cycle }: { data: PublicPalika; stale: boolean; cycle: ReactNode }) {
   const { t, n, time, lang } = useI18n();
   const { totals, wards, stock, pointsTable } = data.totals;
   const name = lang === "ne" ? data.palika.nameNe : data.palika.nameEn;
@@ -131,7 +194,8 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
             <Lantern share={totals.received / totals.families} />
           </>
         )}
-        <div className={s.heroText} aria-live="polite">
+        <div className={s.heroText}>
+          {cycle}
           <h1 className={s.palika} id="pi-name">{name}</h1>
           {totals.families === 0 ? <p className={s.heroLabel}>{t("pi.empty")}</p> : (
             <>
@@ -141,7 +205,7 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
               </p>
               <p className={s.heroLabel}>{t("pi.received")}</p>
               {news && (
-                <p className={s.news} key={news.wards.join(",") + news.by}>
+                <p className={s.news} key={news.wards.join(",") + news.by} role="status">
                   <Firefly status="received" size="s" pulse />
                   <span>{t(news.by === 1 ? "pi.justNow.one" : "pi.justNow.many", { n: n(news.by), wards: news.wards.map((w) => t("ward.label", { n: n(w) })).join(", ") })}</span>
                 </p>
@@ -178,7 +242,7 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
       {totals.families > 0 && (
         <section className={`${s.band} ${s.wardsBand}`}>
           <Photo photo={PHOTOS.kosi} className={s.mapPhoto} />
-          <div className={s.inner}>
+          <div className={s.inner} data-reveal="">
             <Heading k="pi.wards" />
             <Wards wards={wards.filter((w) => w.families > 0)} />
           </div>
@@ -189,19 +253,19 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
       <section className={s.band}>
         <div className={s.interlude}>
           <Photo photo={PHOTOS.torrent} className={s.interludePhoto} />
-          <div className={s.interludeText}>
+          <div className={s.interludeText} data-reveal="">
             <Heading k="pi.first" />
             <p className={s.rule}>{t("pi.firstRule")}</p>
           </div>
         </div>
-        <div className={s.inner}>
+        <div className={s.inner} data-reveal="">
           <PointsTry table={pointsTable} />
         </div>
       </section>
 
       {/* 4. Stock: what arrived, what was handed over, what is left. */}
       <section className={s.band}>
-        <div className={s.inner}>
+        <div className={s.inner} data-reveal="">
           <Heading k="pi.stock" />
           <table className={`${s.table} ${stockSeen ? s.on : ""}`} ref={stockRef}>
             <thead><tr><th><span className={s.visuallyHidden}>{t("pi.stock")}</span></th><th>{t("pi.stock.received")}</th><th>{t("pi.stock.handedOver")}</th><th>{t("pi.stock.remaining")}</th></tr></thead>
@@ -222,11 +286,12 @@ function Palika({ data, stale }: { data: PublicPalika; stale: boolean }) {
             </tbody>
           </table>
           <p className={s.muted}>{unit > 1 ? t("pi.stock.unit.many", { n: n(unit) }) : t("pi.stock.unit.one")}</p>
+          <Channels tokens={data.totals.tokens} />
         </div>
       </section>
 
       {/* 5. Not on the list? Beside flooded homes. */}
-      <Missed key={data.palika.id} palikaId={data.palika.id} wards={data.palika.wards} contact={data.palika.contact} />
+      <Missed key={data.palika.id} palikaId={data.palika.id} wards={data.palika.wards} contact={data.palika.contact} smsNumber={data.palika.smsNumber ?? null} />
     </>
   );
 }
@@ -579,7 +644,7 @@ function PointsTry({ table }: { table: readonly { key: PointsKey; points: number
 
 // "Not on the list?": posted straight to the server. Never stored on this device
 // or put in the URL, and cleared once sent (apps/public/AGENTS.md, rule 3).
-function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number; contact: string }) {
+function Missed({ palikaId, wards, contact, smsNumber }: { palikaId: string; wards: number; contact: string; smsNumber: string | null }) {
   const { t, n } = useI18n();
   const blank = { ward: "", head: "", phone: "", tole: "", note: "" };
   const [f, setF] = useState(blank);
@@ -606,11 +671,11 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
   // A number becomes a call link; anything else (the demo's note) stays plain text.
   const dialable = (contact.match(/\d/g)?.length ?? 0) >= 6;
   return (
-    <section className={s.missed}>
+    <section className={s.missed} id="missed">
       <div className={s.missedSide}>
         <Photo photo={PHOTOS.biratnagar} className={s.missedPhoto} />
         <span className={`${s.messenger} ${flying ? s.away : ""}`} aria-hidden="true"><Mark size="100%" lit={0.2} flutter /></span>
-        <div className={s.missedText}>
+        <div className={s.missedText} data-reveal="">
           <Heading k="pi.missed.title" />
           <p className={s.lead}>{t("pi.missed.lead")}</p>
           {contact && (
@@ -621,6 +686,7 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
                 : <p className={s.lead}>{contact}</p>}
             </div>
           )}
+          <SmsHow number={smsNumber} />
         </div>
       </div>
       <form className={s.form} autoComplete="off" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -642,19 +708,87 @@ function Missed({ palikaId, wards, contact }: { palikaId: string; wards: number;
   );
 }
 
-function Footer() {
+// How tokens reached families: SMS for any phone, paper for no phone at all.
+function Channels({ tokens }: { tokens: { sms: number | null; paper: number | null } }) {
+  const { t, n } = useI18n();
+  const say = (v: number | null) => (v === null ? t("pi.tokens.few") : n(v));
+  if (tokens.sms === 0 && tokens.paper === 0) return null;
+  return (
+    <p className={s.channels}>
+      <span className={s.channel}><Icon name="phone" size={22} />{t("pi.tokens.sms", { n: say(tokens.sms) })}</span>
+      <span className={s.channel}><Icon name="paper" size={22} />{t("pi.tokens.paper", { n: say(tokens.paper) })}</span>
+      <span className={s.muted}>{t("pi.tokens.note")}</span>
+    </p>
+  );
+}
+
+// No internet? The two messages a family can send from any phone.
+function SmsHow({ number }: { number: string | null }) {
   const { t } = useI18n();
   return (
+    <div className={s.smsHow}>
+      <span className={s.label}>{t("pi.sms.title")}</span>
+      <dl className={s.smsList}>
+        <div><dt>{t("pi.sms.check")}</dt><dd><code className={s.smsCode}>JK HKM-37A</code></dd></div>
+        <div><dt>{t("pi.sms.missed")}</dt><dd><code className={s.smsCode}>JK MISSED 4 Ram Thapa</code></dd></div>
+      </dl>
+      <p className={s.muted}>{number ? t("pi.sms.to", { number }) : t("pi.sms.toPalika")}</p>
+    </div>
+  );
+}
+
+// Totals across every palika, for the footer. Counts only, like the rest of the page.
+function useAcross(list: readonly { id: string }[] | null) {
+  const [sum, setSum] = useState<{ p: number; a: number; b: number } | null>(null);
+  const ids = list?.map((p) => p.id).join(",") ?? "";
+  useEffect(() => {
+    if (!list || list.length < 2) return;
+    let alive = true;
+    Promise.all(list.map((p) => api.get<PublicPalika>(`/public/palikas/${p.id}`))).then((all) => {
+      if (!alive) return;
+      const withFamilies = all.filter((d) => d.totals.totals.families > 0);
+      setSum({ p: withFamilies.length, a: withFamilies.reduce((x, d) => x + d.totals.totals.received, 0), b: withFamilies.reduce((x, d) => x + d.totals.totals.families, 0) });
+    }, () => undefined);
+    return () => { alive = false; };
+  }, [ids]);
+  return sum;
+}
+
+function Footer({ list, current }: { list: readonly PublicPalika["palika"][] | null; current: PublicPalika["palika"] | null }) {
+  const { t, n, toggle } = useI18n();
+  const across = useAcross(list);
+  return (
     <footer className={s.foot}>
-      <div className={s.footMain}>
-        <p className={s.privacy}>{t("pi.privacy")}</p>
-        <nav className={s.footLinks}>
-          <a href="/palika/">{t("pi.staff")}</a>
-          <a href="/volunteer/">{t("pi.volunteers")}</a>
-        </nav>
+      <div className={s.footTop} data-reveal="">
+        <Mark size={96} lit={across && across.b ? across.a / across.b : 0.4} flutter className={s.footMark} />
+        <div className={s.footLead}>
+          <p className={s.footBig}>{t("pi.foot.about")}</p>
+          {across && across.p > 1 && <p className={s.lead}>{t("pi.foot.across", { p: n(across.p), a: n(across.a), b: n(across.b) })}</p>}
+        </div>
       </div>
-      <div className={s.credits}>
-        <h2 className={s.creditsTitle}>{t("pi.photos")}</h2>
+      <div className={s.footCols}>
+        <section>
+          <h2 className={s.footTitle}>{t("pi.foot.families")}</h2>
+          <ul className={s.footLinks}>
+            <li><a href="#missed">{t("pi.foot.report")}</a></li>
+          </ul>
+          <SmsHow number={current?.smsNumber ?? null} />
+        </section>
+        <section>
+          <h2 className={s.footTitle}>{t("pi.foot.use")}</h2>
+          <ul className={s.footLinks}>
+            <li><a href="/palika/">{t("pi.staff")}</a></li>
+            <li><a href="/volunteer/">{t("pi.volunteers")}</a></li>
+          </ul>
+        </section>
+        <section>
+          <h2 className={s.footTitle}>{t("pi.foot.aboutTitle")}</h2>
+          <p className={s.privacy}>{t("pi.privacy")}</p>
+          <p className={s.muted}>{t("pi.foot.made")}</p>
+        </section>
+      </div>
+      <details className={s.credits}>
+        <summary className={s.creditsTitle}>{t("pi.photos")}<Icon name="chevron" size={16} className={s.creditsChev} /></summary>
         <p className={s.muted}>{t("pi.photosNote")}</p>
         <ul>
           {Object.values(PHOTOS).map((p) => (
@@ -664,6 +798,13 @@ function Footer() {
             </li>
           ))}
         </ul>
+      </details>
+      <div className={s.footBar}>
+        <Wordmark />
+        <span className={s.footBarRight}>
+          <button type="button" className={s.textBtn} onClick={toggle}>{t("lang.switch")}</button>
+          <button type="button" className={s.textBtn} onClick={scrollToTop}>{t("pi.foot.top")}</button>
+        </span>
       </div>
     </footer>
   );

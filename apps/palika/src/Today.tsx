@@ -1,8 +1,9 @@
 import { isActive, wardTotals, type ItemCounts } from "@junkiri/core";
-import { useI18n } from "@junkiri/i18n";
-import { usePublicPalika } from "@junkiri/sync";
-import { Firefly } from "@junkiri/ui";
-import type { Ctx } from "./context";
+import { useState } from "react";
+import { useI18n, type MessageKey } from "@junkiri/i18n";
+import { api, usePublicPalika } from "@junkiri/sync";
+import { Action, Firefly } from "@junkiri/ui";
+import { errorKey, type Ctx } from "./context";
 import s from "./palika.module.css";
 
 const ITEMS = ["food", "tarp", "hygiene"] as const;
@@ -11,7 +12,40 @@ const ORDER = { received: 0, token: 1, nothing: 2, removed: 3 } as const;
 export function Today({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
   // Partners never receive family records, so their view uses the public aggregates.
   if (ctx.session.user.role === "partner_coordinator") return <PartnerToday ctx={ctx} />;
-  return <StaffToday ctx={ctx} waiting={waiting} />;
+  const demoAdmin = ctx.session.palika.id === "namuna-demo" && ctx.session.user.role === "palika_admin";
+  return (
+    <>
+      <StaffToday ctx={ctx} waiting={waiting} />
+      {demoAdmin && <DemoTools ctx={ctx} />}
+    </>
+  );
+}
+
+// Only for the demo palika's admin: put the fictional story back to the start,
+// so the next person (or test run) sees the same palika.
+function DemoTools({ ctx }: { ctx: Ctx }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const reset = async () => {
+    if (!window.confirm(t("p.demo.confirm"))) return;
+    setBusy(true);
+    try {
+      await api.post("/demo/reset", {}, ctx.session.token);
+      await ctx.resetLocal();
+    } catch (e) {
+      setError(errorKey(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={s.card}>
+      <h2 className={s.cardTitle}>{t("p.demo.title")}</h2>
+      <p className={s.secondary}>{t("p.demo.hint")}</p>
+      {error && <p className={s.note} role="alert">{t(error)}</p>}
+      <div className={s.buttons}><Action variant="secondary" disabled={busy} onClick={() => void reset()}>{t("p.demo.reset")}</Action></div>
+    </section>
+  );
 }
 
 function StaffToday({ ctx, waiting }: { ctx: Ctx; waiting: number }) {

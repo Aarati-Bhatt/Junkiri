@@ -307,7 +307,8 @@ describe("demo seed", () => {
     expect(received.size).toBe(3);
     const users = await db.query<{ n: number }>("select count(*)::int as n from users where palika_id = any($1)", [EXTRA_DEMO_PALIKAS.map((x) => x.id)]);
     expect(users[0]!.n).toBe(0);
-    // A fresh server instance, so earlier tests' enrolments don't count toward its rate limit.
+    // Limits live in Postgres and are shared by every instance: clear the earlier tests' enrolments.
+    await db.query("delete from rate_limits");
     const res = await createApp(db, {}).request("/api/enrol", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: again.codes["Sarita"] }) });
     expect(res.status).toBe(201);
     expect(((await res.json()) as { user: { wards: number[] } }).user.wards).toEqual([3, 4]);

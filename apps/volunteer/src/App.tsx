@@ -7,6 +7,7 @@ import { I18nProvider, useI18n } from "@junkiri/i18n";
 import { accountKey, api, ApiError, clearSession, loadSession, OfflineError, saveSession, useEngine, wipeAccount, type Session, type SyncStatus } from "@junkiri/sync";
 import { Action, Choice, Field, Firefly, Icon, Mark, Stepper, Wordmark } from "@junkiri/ui";
 import { checkPin, clearPin, hasPin, lockedFor, pinSupported, setPin } from "./pin";
+import { cameraSupported, Scanner } from "./Scanner";
 import s from "./volunteer.module.css";
 
 const DEMO_PALIKA = "namuna-demo";
@@ -388,6 +389,7 @@ function Handover({ state, demo, onBack, onRedeem }: { state: State; demo: boole
   const { t, n, time } = useI18n();
   const [input, setInput] = useState("");
   const [checked, setChecked] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const parsed = checked === null ? null : parseToken(checked);
   const token = parsed?.ok ? state.tokens.get(parsed.code) : undefined;
   const family = token ? state.families.get(token.familyId) : undefined;
@@ -417,6 +419,9 @@ function Handover({ state, demo, onBack, onRedeem }: { state: State; demo: boole
       <div className={s.form}>
         <Field label={t("vol.ho.code")} hint={t("vol.ho.codeHint")} value={input} onChange={(e) => { setInput(e.target.value.toUpperCase()); setChecked(null); }}
           autoCapitalize="characters" autoComplete="off" spellCheck={false} className={s.codeInput} placeholder="ABC-DEF" />
+        {cameraSupported() && (scanning
+          ? <Scanner onCode={(code) => { setScanning(false); setInput(code); setChecked(code); }} onClose={() => setScanning(false)} />
+          : <Action variant="secondary" block onClick={() => { setScanning(true); setInput(""); setChecked(null); }}><span className={s.scanLabel}><Icon name="qr" size={20} />{t("vol.ho.scan")}</span></Action>)}
       </div>
       {body}
       {open.length > 0 && (

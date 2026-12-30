@@ -4,11 +4,18 @@ import {
   type Actor, type EventType, type Incoming, type JunkiriEvent, type Role,
 } from "@junkiri/core";
 import type { Db, Queryable } from "./db";
-import { hashPassword, newEnrolmentCode, newId, newToken, normaliseCode, rateLimiter, sameSecret, sha256, slug, verifyPassword } from "./security";
+import { deliver, deliverAll, enqueueTokens, queueBroadcast, receive, smsLang, smsProvider, type SmsConfig, type SmsDeps, type SmsProvider } from "./sms";
+import { hashPassword, newEnrolmentCode, newId, newToken, normaliseCode, dbRateLimiter, sameSecret, sha256, slug, verifyPassword } from "./security";
 
 export interface Config {
   // Required to create a palika. Without it, setup is closed.
   setupCode?: string;
+  // SMS_PROVIDER and friends. Without them, the simulator: nothing leaves Junkiri.
+  sms?: SmsConfig;
+  // Tests pass their own provider.
+  smsProvider?: SmsProvider;
+  // Keys the rate-limit hashes (RATE_LIMIT_SECRET).
+  rateLimitSecret?: string;
 }
 
 interface Session {
@@ -66,10 +73,24 @@ const EVENT_COLUMNS = "seq::int as seq, id, palika_id, type, ward_id, actor, occ
 
 export function createApp(db: Db, config: Config = {}) {
   const app = new Hono<Env>().basePath("/api");
-  const limitLogin = rateLimiter(10, 10 * 60_000);
-  const limitEnrol = rateLimiter(10, 10 * 60_000);
-  const limitMissed = rateLimiter(5, 60 * 60_000);
+  // Limit keys are HMAC'd with a secret, so a stored hash can't be guessed back
+  // to a phone number or an IP. RATE_LIMIT_SECRET in production; otherwise one
+  // random secret kept in the database (see services/api/README.md).
+  const limitSecret = config.rateLimitSecret;
+  const limitLogin = dbRateLimiter(db, 10, 10 * 60_000, limitSecret);
+  const limitEnrol = dbRateLimiter(db, 10, 10 * 60_000, limitSecret);
+  const limitMissed = dbRateLimiter(db, 5, 60 * 60_000, limitSecret);
   const publicCache = new Map<string, { at: number; body: unknown }>();
+  // Per number, and per palika so a changing sender number can't get round it.
+  // Kept in Postgres, shared by every server instance.
+  const limitSms = dbRateLimiter(db, 10, 60 * 60_000, limitSecret);
+  const limitSmsPalika = dbRateLimiter(db, 300, 60 * 60_000, limitSecret);
+  // Ward messages cost money per family: a few an hour per palika is plenty.
+  const limitBroadcast = dbRateLimiter(db, 6, 60 * 60_000, limitSecret);
+  const sms: SmsDeps = {
+    db, provider: config.smsProvider ?? smsProvider(config.sms ?? {}), lang: smsLang(config.sms ?? {}),
+    toEvent: toEvent as (r: never) => JunkiriEvent, columns: EVENT_COLUMNS,
+  };
 
   app.onError((err, c) => {
     console.error(JSON.stringify({ level: "error", route: c.req.path, message: err.message }));
@@ -120,7 +141,7 @@ export function createApp(db: Db, config: Config = {}) {
   // ---------- Setup and sign-in ----------
 
   app.post("/setup", async (c) => {
-    if (!limitLogin(`setup:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
+    if (!await limitLogin(`setup:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
     const b = await body<{ setupCode?: string; palika?: { nameEn?: string; nameNe?: string; district?: string; wards?: number; contact?: string }; admin?: { name?: string; email?: string; password?: string } }>(c);
     if (!config.setupCode) return bad(c, 403, "Setup is closed on this server");
     if (!b?.setupCode || !sameSecret(b.setupCode, config.setupCode)) return bad(c, 403, "Wrong setup code");
@@ -132,8 +153,9 @@ export function createApp(db: Db, config: Config = {}) {
     const email = a.email.trim().toLowerCase();
     if ((await db.query("select 1 from users where email = $1", [email])).length) return bad(c, 409, "That email is already used");
     let palikaId = DEMO_PALIKA_ID;
-    // The demo seed owns and resets "namuna-demo", so setup must never produce it.
-    while (palikaId === DEMO_PALIKA_ID) palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
+    // The demo seed owns and resets "namuna-demo", and "-demo" palikas never send
+    // real SMS, so setup must never produce either.
+    while (palikaId === DEMO_PALIKA_ID || palikaId.endsWith("-demo")) palikaId = `${slug(p.nameEn)}-${newId("x").slice(2, 6).toLowerCase()}`;
     const userId = newId("usr");
     const hash = await hashPassword(a.password!);
     const token = await db.tx(async (q) => {
@@ -145,7 +167,7 @@ export function createApp(db: Db, config: Config = {}) {
   });
 
   app.post("/auth/login", async (c) => {
-    if (!limitLogin(`login:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
+    if (!await limitLogin(`login:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
     const b = await body<{ email?: string; password?: string }>(c);
     const email = b?.email?.trim().toLowerCase() ?? "";
     const [u] = await db.query<{ id: string; palika_id: string; password_hash: string | null; role: string; active: boolean }>(
@@ -157,7 +179,7 @@ export function createApp(db: Db, config: Config = {}) {
   });
 
   app.post("/enrol", async (c) => {
-    if (!limitEnrol(`enrol:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
+    if (!await limitEnrol(`enrol:${ip(c)}`)) return bad(c, 429, "Too many attempts. Wait a few minutes");
     const b = await body<{ code?: string; label?: string }>(c);
     const codeHash = sha256(normaliseCode(b?.code ?? ""));
     const result = await db.tx(async (q) => {
@@ -298,6 +320,7 @@ export function createApp(db: Db, config: Config = {}) {
     const actor: Actor = { userId: s.userId, displayName: s.displayName, role: s.role, orgId: s.orgName || null, deviceId: s.deviceId ?? `web:${s.userId}` };
     const accepted: { id: string; seq: number }[] = [];
     const rejected: { id: string; reason: string }[] = [];
+    const tokens: JunkiriEvent[] = [];
 
     if (incoming.length) {
       await db.tx(async (q) => {
@@ -343,11 +366,17 @@ export function createApp(db: Db, config: Config = {}) {
           const [row] = await q.query<{ seq: number }>(
             "insert into events (id, palika_id, type, ward_id, actor, occurred_at, payload) values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb) on conflict (id) do nothing returning seq::int as seq",
             [e.id, s.palikaId, e.type, ward, JSON.stringify(actor), e.occurredAt, JSON.stringify(e.payload)]);
-          if (row) accepted.push({ id: e.id, seq: row.seq });
-          else rejected.push({ id: e.id, reason: "id already used" });
+          if (row) {
+            accepted.push({ id: e.id, seq: row.seq });
+            if (e.type === "token.issued") tokens.push({ ...e, wardId: ward } as JunkiriEvent);
+          } else rejected.push({ id: e.id, reason: "id already used" });
         }
+        // Queued with the tokens, in the same transaction: a token is never stored without its message.
+        await enqueueTokens(q, s.palikaId, tokens);
       });
       publicCache.delete(s.palikaId);
+      // Sent before replying, so a serverless instance doesn't freeze mid-send.
+      if (tokens.length) await deliver(sms, s.palikaId);
     }
 
     // Down-sync, scoped by role. Partners never receive family events.
@@ -370,6 +399,117 @@ export function createApp(db: Db, config: Config = {}) {
     return c.json({ accepted, rejected, events, cursor: nextCursor, more });
   });
 
+  // ---------- Demo ----------
+
+  // "Reset demo data": only the demo palika's own admin, only for the demo
+  // palikas, whose data is all fictional. Accounts stay; families, tokens and
+  // messages go back to the start.
+  const limitReset = dbRateLimiter(db, 6, 10 * 60_000, limitSecret);
+  app.post("/demo/reset", auth, async (c) => {
+    const s = c.get("session");
+    if (s.palikaId !== DEMO_PALIKA_ID || s.role !== "palika_admin") return bad(c, 403, "Only the demo palika's admin can reset it");
+    if (!await limitReset(`reset:${s.userId}`)) return bad(c, 429, "Too many resets. Wait a few minutes");
+    // Loaded here because seed-demo imports from this file.
+    const { resetDemoData, DEMO_PALIKA_IDS } = await import("./seed-demo");
+    await resetDemoData(db, s.userId);
+    for (const id of DEMO_PALIKA_IDS) publicCache.delete(id);
+    return c.json({ ok: true });
+  });
+
+  // ---------- SMS ----------
+
+  const smsStaff = async (c: Context<Env>, next: () => Promise<void>) => {
+    if (!["palika_admin", "palika_officer", "ward_officer"].includes(c.get("session").role)) return bad(c, 403, "Your role cannot see messages");
+    await next();
+  };
+
+  // The message log, for office staff. A ward officer sees token messages for
+  // their ward; family messages carry no ward, so only palika staff see those.
+  app.get("/sms", auth, smsStaff, async (c) => {
+    const s = c.get("session");
+    const wardScope = s.wards ? "and ward_id = any($2::int[])" : "";
+    const rows = await db.query(
+      `select id, direction, kind, ward_id as ward, family_id as "familyId", token_code as code, to_masked as "to", body, status, error, attempts,
+              created_at as "createdAt", sent_at as "sentAt"
+         from sms_messages where palika_id = $1 ${wardScope} order by created_at desc limit 200`, s.wards ? [s.palikaId, s.wards] : [s.palikaId]);
+    const demo = s.palikaId.endsWith("-demo");
+    return c.json({ provider: demo ? "simulator" : sms.provider.name, messages: rows });
+  });
+
+  app.post("/sms/:id/retry", auth, smsStaff, async (c) => {
+    const s = c.get("session");
+    const wardScope = s.wards ? "and ward_id = any($3::int[])" : "";
+    const rows = await db.query(`update sms_messages set status = 'queued', attempts = 0, error = '' where id = $1 and palika_id = $2 and kind in ('token', 'broadcast') and status in ('failed', 'blocked') ${wardScope} returning id`,
+      s.wards ? [c.req.param("id"), s.palikaId, s.wards] : [c.req.param("id"), s.palikaId]);
+    if (!rows.length) return bad(c, 404, "No such message to send again");
+    await deliver(sms, s.palikaId);
+    return c.json({ ok: true });
+  });
+
+  // A message to every family in one ward still waiting on an SMS token, such as
+  // "distribution moved to the school". A ward officer may message only their wards.
+  app.post("/sms/broadcast", auth, smsStaff, async (c) => {
+    const s = c.get("session");
+    const b = await body<{ ward?: unknown; text?: unknown }>(c);
+    const ward = Number(b?.ward);
+    if (s.wards && !s.wards.includes(ward)) return bad(c, 403, "Not your ward");
+    const [p] = await db.query<{ wards: number }>("select wards from palikas where id = $1", [s.palikaId]);
+    const r = await queueBroadcast(sms, s.palikaId, ward, p?.wards ?? 0, typeof b?.text === "string" ? b.text : "", s.userId, () => limitBroadcast(`broadcast:${s.palikaId}`));
+    if (!r.ok && r.error === "limit") return bad(c, 429, "Too many ward messages this hour");
+    if (!r.ok) return r.error === "nobody" ? bad(c, 409, "Nobody in this ward is waiting on an SMS token") : bad(c, 400, r.error === "ward" ? "No such ward" : "Message length");
+    await deliverAll(sms, s.palikaId);
+    return c.json(r, 201);
+  });
+
+  // A new webhook key for this palika, shown once. Making one stops the old one.
+  app.post("/sms/key", auth, adminOnly, async (c) => {
+    const s = c.get("session");
+    if (s.palikaId.endsWith("-demo")) return bad(c, 403, "Demo palikas take no real messages");
+    const key = newToken();
+    await db.query("update palikas set sms_key_hash = $2 where id = $1", [s.palikaId, sha256(key)]);
+    return c.json({ key, path: `/api/sms/inbound/${s.palikaId}?key=${key}` }, 201);
+  });
+
+  async function inbound(palikaId: string, from: string, text: string) {
+    const [p] = await db.query<{ wards: number; contact: string }>("select wards, contact from palikas where id = $1", [palikaId]);
+    if (!p) return undefined;
+    // Per number: too many messages get no reply, so nobody can run up costs or guess codes.
+    const allowed = (await limitSmsPalika(`sms:${palikaId}`)) && await limitSms(`sms:${palikaId}:${from.replace(/\D/g, "").slice(-10)}`);
+    const reply = await receive(sms, palikaId, p.wards, /\d{6}/.test(p.contact.replace(/[^\d]/g, "")) ? p.contact : "", from, text, allowed);
+    if (reply !== null) publicCache.delete(palikaId);
+    return reply;
+  }
+
+  // The provider's webhook. Sparrow calls it with GET ?from=&text= and sends our
+  // plain-text response back to the family as the reply (200, at most 160 characters).
+  app.on(["GET", "POST"], "/sms/inbound/:palikaId", async (c) => {
+    // Never into a demo palika: anything real sent there would be readable with
+    // the shared demo sign-ins. "Try as a family" is the demo's only way in.
+    if ((c.req.param("palikaId") ?? "").endsWith("-demo")) return bad(c, 404, "No such palika");
+    // The palika's own key (made in the console), or the server-wide SMS_INBOUND_KEY.
+    const key = c.req.query("key") ?? "";
+    const [own] = await db.query<{ sms_key_hash: string | null }>("select sms_key_hash from palikas where id = $1", [c.req.param("palikaId") ?? ""]);
+    const ok = (own?.sms_key_hash && key && sameSecret(sha256(key), own.sms_key_hash)) || (config.sms?.inboundKey && sameSecret(key, config.sms.inboundKey));
+    if (!ok) return bad(c, 403, "Wrong key");
+    const form = c.req.method === "POST" ? await c.req.parseBody().catch(() => ({} as Record<string, unknown>)) : {};
+    const from = String(c.req.query("from") ?? form.from ?? "");
+    const text = String(c.req.query("text") ?? form.text ?? "");
+    const reply = await inbound(c.req.param("palikaId") ?? "", from, text);
+    if (reply === undefined) return bad(c, 404, "No such palika");
+    return c.text(reply ?? "", 200);
+  });
+
+  // "Try as a family" in the console. Demo palikas only: on a real palika it
+  // would look up other wards' tokens and file reports without the officer as actor.
+  app.post("/sms/try", auth, smsStaff, async (c) => {
+    const s = c.get("session");
+    if (!s.palikaId.endsWith("-demo")) return bad(c, 403, "Only in demo palikas");
+    const b = await body<{ from?: string; text?: string }>(c);
+    const text = String(b?.text ?? "").slice(0, 320);
+    const reply = await inbound(s.palikaId, String(b?.from ?? "9000000000"), text);
+    return c.json({ reply: reply ?? null });
+  });
+
   // ---------- Public: aggregates only ----------
 
   app.get("/public/palikas", async (c) => {
@@ -386,13 +526,15 @@ export function createApp(db: Db, config: Config = {}) {
     if (!p) return bad(c, 404, "No such palika");
     const rows = await db.query<EventRow>(`select ${EVENT_COLUMNS} from events where palika_id = $1 order by seq`, [id]);
     const totals = publicTotals(project(rows.map(toEvent)), id, undefined, p.wards);
-    const out = { palika: { id: p.id, nameEn: p.name_en, nameNe: p.name_ne, district: p.district, wards: p.wards, contact: p.contact }, totals, updatedAt: new Date().toISOString() };
+    // The SMS number only where real messages go out: never for a demo palika.
+    const smsNumber = sms.provider.real && !id.endsWith("-demo") ? config.sms?.number || null : null;
+    const out = { palika: { id: p.id, nameEn: p.name_en, nameNe: p.name_ne, district: p.district, wards: p.wards, contact: p.contact, smsNumber }, totals, updatedAt: new Date().toISOString() };
     publicCache.set(id, { at: Date.now(), body: out });
     return c.json(out);
   });
 
   app.post("/public/palikas/:id/missed", async (c) => {
-    if (!limitMissed(`missed:${ip(c)}`)) return bad(c, 429, "Too many reports from here. Please call the ward office");
+    if (!await limitMissed(`missed:${ip(c)}`)) return bad(c, 429, "Too many reports from here. Please call the ward office");
     const id = (c.req.param("id") ?? "");
     const [p] = await db.query<{ wards: number }>("select wards from palikas where id = $1", [id]);
     if (!p) return bad(c, 404, "No such palika");

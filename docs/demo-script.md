@@ -11,11 +11,13 @@ Every family, person and place in this demo is **fictional** (Namuna Palika (dem
 3. **Laptop, tab 1:** `<url>/palika/`, signed in as `kamala@namuna-demo.example` (palika officer).
 4. **Laptop, tab 2, on the projector:** `<url>/?palika=namuna-demo`, the public page.
 5. Keep a second browser profile ready for `gita@namuna-demo.example` (Ward 4 only) and `ramesh@namuna-demo.example` (Red Cross, no names).
+6. **Fresh start:** after a rehearsal, sign in as `admin@namuna-demo.example` and press **Today → Demo tools → Reset demo data**. Families, tokens and messages go back to the start; accounts stay. It also signs out the demo phones, so make new codes for Phone A and B in **People** and enrol them again.
 
 ## 1. The problem, on the public page (30 s)
 
 > "After a flood, three lists exist: the ward's, the palika's and Red Cross's. Families get relief twice, or never."
 
+- Open the plain `<url>/` first: the hero shows each palika in turn (**Pause** stops it). Then choose Namuna.
 - Point at **"X of Y families have received relief"** and the ward lines of fireflies. Each light is one family; it comes on when relief reaches them.
 - "There are no names here, only counts. That is enforced by a test."
 
@@ -38,11 +40,14 @@ Every family, person and place in this demo is **fictional** (Namuna Palika (dem
 - **Next round:** families with nothing come first, then the most need points. "The order comes from shared rules in one place; no screen can re-sort it."
 - Show the line **"Still short after this round"**: food and tarpaulins are short, and the families at the bottom wait for stock.
 - **Issue tokens** → show the **SMS the family receives**.
-- **Print paper tokens** for families with no phone: the office keeps the stub with the name, and the family keeps the part with only the code.
+- **SMS tab:** each token message is logged as sent (demo mode: nothing really leaves). In **Try as a family**, send `JK` and the code and the reply says it is ready. Send `JK MISSED 3 Sita Rana` and it lands in **Decisions** as a missed family reported by SMS.
+- **Message a ward** (SMS tab): "Distribution moved to the school, 2 pm today." It shows how many families it reaches before sending, and goes only to families still waiting.
+- **Print paper tokens** for families with no phone: the office keeps the stub with the name, and the family keeps the part with only the code and a QR. Open *Show the family's half on screen* to scan one from the laptop in step 5.
 
 ## 5. Hand-over, offline again (60 s)
 
-- Phone A back in airplane mode. **Hand over** → type a code → the name shows for a check → confirm. **Handed over**, while offline.
+- Phone A back in airplane mode. **Hand over** → **Scan the QR on the slip** (or type the code) → the name shows for a check → confirm. **Handed over**, while offline. The camera reads the code on the phone; nothing is sent.
+- Optional, at the end: **Report** tab → *Print or save as PDF*. The situation report for the palika chair, counts only, from the same log. It stays inside the palika; the district gets aggregates with the small-ward rule (phase 3).
 - Turn signal on. The public page's count goes up and one more firefly lights up in Ward 4.
 - Optional: use the same code on Phone B while it is offline, then sync. The office sees **"Token … was used twice"** to follow up. Nothing is deleted.
 

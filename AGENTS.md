@@ -53,7 +53,7 @@ Breaking any of these is a bug, even when tests pass.
 | `packages/ui` | Tokens and components from Figma | `packages/ui/AGENTS.md` |
 | `packages/i18n` | English and Nepali copy | `packages/i18n/AGENTS.md` |
 
-Dependency direction: `apps/*` → `packages/ui`, `packages/i18n`, `packages/sync` → `packages/core`. `services/api` → `packages/core`. **`packages/core` imports nothing from the other workspaces**, and nothing imports from `apps/*`.
+Dependency direction: `apps/*` → `packages/ui`, `packages/i18n`, `packages/sync` → `packages/core`. `services/api` → `packages/core`, plus the React-free `@junkiri/i18n/text` and `@junkiri/i18n/sms` entries for SMS wording. **`packages/core` imports nothing from the other workspaces**, and nothing imports from `apps/*`.
 
 ## 3. Commands
 
@@ -66,7 +66,7 @@ npm run typecheck    # TypeScript 7, whole repo
 npm test             # Vitest, all workspaces (API tests use a real Postgres in PGlite)
 npm run build        # static build
 npm run test:volunteer -- <demo password>   # Chrome end to end, volunteer app (needs dev + seed)
-npm run test:palika -- <demo password>      # Chrome end to end, palika console and phone (needs dev + seed)
+npm run test:palika -- <demo password>      # Chrome end to end, palika console and phone (needs dev + seed; resets the demo first, so it can run again)
 npm run test:public -- <demo password>      # Chrome end to end, public page and a missed-family report (needs dev + seed)
 ```
 

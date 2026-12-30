@@ -128,3 +128,16 @@ describe("publicTotals: small wards as families come and go", () => {
     expect(w8.people).toBeNull();
   });
 });
+
+describe("publicTotals: tokens by channel", () => {
+  it("counts SMS and paper tokens palika-wide, and hides small counts", () => {
+    const state = project(buildNamuna().events);
+    const live = [...state.tokens.values()].filter((t) => { const f = state.families.get(t.familyId); return f && !f.removal && !f.mergedInto; });
+    const sms = live.filter((t) => t.channel === "sms").length, paper = live.length - sms;
+    const out = publicTotals(state, PALIKA_ID, 1).tokens;
+    expect(out).toEqual({ sms, paper });
+    const strict = publicTotals(state, PALIKA_ID, 1000).tokens;
+    expect(strict.sms === null || strict.sms === 0).toBe(true);
+    expect(strict.paper === null || strict.paper === 0).toBe(true);
+  });
+});

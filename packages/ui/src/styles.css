@@ -40,7 +40,8 @@
   --color-bg-inverse: var(--paper-100);
   --color-text-primary: var(--paper-100);
   --color-text-secondary: var(--forest-300);
-  --color-text-muted: var(--forest-400);
+  /* forest-400 alone is 4.3:1 on the canvas, under AA for small text; this is 5.4:1 on the canvas and 4.5:1 on raised panels. */
+  --color-text-muted: color-mix(in srgb, var(--forest-400) 60%, var(--forest-300));
   --color-text-inverse: var(--forest-900);
   --color-border-subtle: var(--forest-800);
   --color-border-default: var(--forest-700);

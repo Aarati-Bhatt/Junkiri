@@ -8,6 +8,8 @@ import { Decisions } from "./Decisions";
 import { Families } from "./Families";
 import { People } from "./People";
 import { Round } from "./Round";
+import { Report } from "./Report";
+import { Sms } from "./Sms";
 import { Stock } from "./Stock";
 import { Today } from "./Today";
 import s from "./palika.module.css";
@@ -197,14 +199,14 @@ function Setup({ onIn, onBack }: { onIn: (s: Session) => void; onBack: () => voi
 // ---------- Signed in ----------
 
 const TABS_FOR: Record<Session["user"]["role"], Tab[]> = {
-  palika_admin: ["today", "decisions", "families", "round", "stock", "people"],
-  palika_officer: ["today", "decisions", "families", "round", "stock"],
-  ward_officer: ["today", "decisions", "families", "stock"],
+  palika_admin: ["today", "decisions", "families", "round", "stock", "sms", "report", "people"],
+  palika_officer: ["today", "decisions", "families", "round", "stock", "sms", "report"],
+  ward_officer: ["today", "decisions", "families", "stock", "sms", "report"],
   partner_coordinator: ["today", "stock"],
   volunteer: [],
 };
 const TAB_LABEL: Record<Tab, MessageKey> = {
-  today: "p.nav.today", decisions: "office.tab.decisions", families: "office.tab.families", round: "office.tab.round", stock: "office.tab.stock", people: "p.nav.people",
+  today: "p.nav.today", decisions: "office.tab.decisions", families: "office.tab.families", round: "office.tab.round", stock: "office.tab.stock", sms: "p.nav.sms", report: "p.nav.report", people: "p.nav.people",
 };
 
 function tabFromHash(tabs: Tab[]): Tab {
@@ -263,6 +265,10 @@ function Console({ session, onOut }: { session: Session; onOut: (byServer: boole
     emit: sync.append,
     make: (type, ward, payload) => makeEvent({ palikaId: session.palika.id, actor, now: () => new Date(), random: Math.random }, type, ward, payload) as JunkiriEvent,
     go,
+    resetLocal: async () => {
+      await sync.engine?.forget();
+      location.reload();
+    },
   };
   const waiting = decisionQueue(sync.state, wards ?? undefined).filter((d) => d.kind !== "unconfirmed" || ctx.may("confirm_family")).length;
   return (
@@ -296,6 +302,8 @@ function Console({ session, onOut }: { session: Session; onOut: (byServer: boole
         {tab === "families" && <Families ctx={ctx} />}
         {tab === "round" && <Round ctx={ctx} />}
         {tab === "stock" && <Stock ctx={ctx} />}
+        {tab === "sms" && <Sms ctx={ctx} />}
+        {tab === "report" && <Report ctx={ctx} />}
         {tab === "people" && <People session={session} />}
       </main>
     </div>

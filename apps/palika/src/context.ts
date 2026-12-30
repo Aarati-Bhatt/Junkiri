@@ -2,7 +2,7 @@ import type { Action as Permission, EventType, JunkiriEvent, Payloads, State } f
 import type { MessageKey } from "@junkiri/i18n";
 import { ApiError, OfflineError, type Session } from "@junkiri/sync";
 
-export type Tab = "today" | "decisions" | "families" | "round" | "stock" | "people";
+export type Tab = "today" | "decisions" | "families" | "round" | "stock" | "sms" | "report" | "people";
 
 export interface Ctx {
   session: Session;
@@ -15,6 +15,8 @@ export interface Ctx {
   emit: (events: JunkiriEvent[]) => Promise<void>;
   make: <T extends EventType>(type: T, ward: number | null, payload: Payloads[T]) => JunkiriEvent;
   go: (tab: Tab) => void;
+  /** Drops this browser's copy of the palika's events and reloads, after a demo reset. */
+  resetLocal: () => Promise<void>;
 }
 
 // Server messages are English only, so the UI shows its own bilingual text by status.

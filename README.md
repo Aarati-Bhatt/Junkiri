@@ -4,8 +4,18 @@
 
 Team Niti · UDAAN Provincial Hackathon 2026, Sudurpashchim · Challenge CD-04, disaster response and relief coordination.
 
-> **Status (29 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. Not yet: sending SMS (preview only) and encrypting the family data stored on phones.
+> **Status (30 Dec 2026):** real apps on a real backend. **Junkiri Volunteer** (`/volunteer/`, installable, works with no signal, PIN lock), **Junkiri Palika** (`/palika/`, sign-in and roles), a quiet **public information page** (`/`, counts only), and an API with a Postgres event log and role-scoped sync. SMS out and in: token messages and `JK <code>` / `JK MISSED` replies, through a built-in simulator by default or Sparrow SMS, plus ward messages. Paper tokens carry a QR that the volunteer app scans offline. A printable situation report (counts only). Not yet: encrypting the family data stored on phones.
 > **All data in this repository is fictional.** Until the data on phones is encrypted, nobody should enter a real person's details.
+
+## Judges, start here
+
+**Live:** [junkiri-help.vercel.app](https://junkiri-help.vercel.app) · demo palika: *Namuna Palika (demo)*, Kailali. Every family in it is fictional.
+
+1. **Public page** ([`/`](https://junkiri-help.vercel.app)): what anyone can see. Counts only, one light per family, each palika in turn.
+2. **Palika console** ([`/palika/`](https://junkiri-help.vercel.app/palika/)): sign in as `admin@namuna-demo.example` (password in our submission form). Open **Decisions**, then **Next round** → issue tokens, then **SMS** → *Try as a family*: send `JK` and a token code, or *Message a ward*. **Report** is the printable situation report for the palika chair (internal; counts only).
+3. **Volunteer app** ([`/volunteer/`](https://junkiri-help.vercel.app/volunteer/)) on a phone: install it, turn on airplane mode, register a family and hand over a token (type the code, or scan the QR on a paper slip). It syncs when signal returns.
+
+The six-minute walkthrough is [docs/demo-script.md](docs/demo-script.md).
 
 Junkiri means *firefly* in Nepali. Every family is one firefly, and its light comes on when relief reaches that family.
 

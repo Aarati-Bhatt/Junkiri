@@ -65,6 +65,8 @@ export interface MissedReport {
   note: string;
   at: string;
   resolved: boolean;
+  // The public form, or a family's own SMS (actor "sms", set by the server).
+  via: "form" | "sms";
 }
 
 export interface TokenConflict {
@@ -84,6 +86,9 @@ export interface State {
   lastSeq: number;
   eventCount: number;
 }
+
+// The server's actor for messages that families send by SMS.
+export const SMS_ACTOR_ID = "sms";
 
 export const ITEMS: ItemId[] = ["food", "tarp", "hygiene"];
 export const zeroItems = (): ItemCounts => ({ food: 0, tarp: 0, hygiene: 0 });
@@ -177,7 +182,7 @@ export function project(events: readonly JunkiriEvent[]): State {
         break;
       }
       case "missed.reported":
-        missed.set(e.payload.reportId, { id: e.payload.reportId, ward: e.payload.ward, head: e.payload.head, phone: e.payload.phone, tole: e.payload.tole, note: e.payload.note, at: e.occurredAt, resolved: false });
+        missed.set(e.payload.reportId, { id: e.payload.reportId, ward: e.payload.ward, head: e.payload.head, phone: e.payload.phone, tole: e.payload.tole, note: e.payload.note, at: e.occurredAt, resolved: false, via: e.actor.userId === SMS_ACTOR_ID ? "sms" : "form" });
         break;
       case "missed.resolved": {
         const m = missed.get(e.payload.reportId);

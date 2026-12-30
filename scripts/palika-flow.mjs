@@ -43,6 +43,12 @@ try {
   // 1. The admin adds a volunteer and gets a one-time code.
   const admin = await open(1280, "/palika/");
   await signIn(admin, "admin@namuna-demo.example");
+  // 0. Start from the seeded story, so the flow can run again without a reseed.
+  await admin.click("Reset demo data");
+  await admin.page.waitForNavigation({ waitUntil: "networkidle0", timeout: 20000 });
+  await admin.waitText("Today", 20000);
+  await admin.waitText("Demo tools", 20000);
+  step("Demo reset to the start: the console reloaded with the seeded palika");
   await admin.click("People");
   await admin.click("Add a person");
   await admin.typeInto("Name", "Asha");
@@ -98,13 +104,17 @@ try {
 
   // Paper tokens: the family's part carries no name, and each print is recorded.
   await admin.waitText("Print paper tokens");
-  const slips = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=slip_]")].map((el) => {
+  const slips = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=printOnly] [class*=slip_]")].map((el) => {
     const parts = el.querySelectorAll("[class*=slipPart]");
     return { stub: parts[0]?.textContent ?? "", family: parts[1]?.textContent ?? "" };
   }));
   if (!slips.length) throw new Error("no paper slips rendered");
   const names = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=slipPart]:first-child strong")].map((x) => x.textContent));
   if (slips.some((x, i) => !x.stub.includes(names[i]) || x.family.includes(names[i]))) throw new Error("a family part shows the name");
+  // The on-screen preview (for scanning the QR) is the family's half only.
+  const preview = await admin.page.evaluate(() => [...document.querySelectorAll("[class*=slipPreview] [class*=slip_]")].map((el) => el.textContent ?? ""));
+  if (preview.some((x) => names.some((nm) => nm && x.includes(nm)))) throw new Error("the slip preview shows a name");
+  if (!(await admin.page.$("[class*=slipPreview] svg[role=img]"))) throw new Error("no QR on the slip preview");
   await admin.page.evaluate(() => { window.print = () => {}; });
   await admin.click("Print paper tokens");
   await new Promise((r) => setTimeout(r, 2500));

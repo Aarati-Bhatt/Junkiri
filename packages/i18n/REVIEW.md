@@ -25,6 +25,10 @@ The strings themselves live in the Figma variable collection **Language**, mode 
 | Public page, interactive | `pi.loading`, `pi.lantern`, `pi.legend.hint`, `pi.ward.more`, `pi.try*` | 2026-12-29 | The points explainer. Check `pi.try.after` reads clearly, and whether चिनो लगाउनुहोस् is the natural word for ticking a box |
 | Public page footer and palika cycle | `pi.cycle.*`, `pi.palikas`, `pi.foot.*` | 2026-12-29 | `pi.foot.about` is rewritten for Nepali (in Nepali, जुनकिरी already means firefly). Check `pi.foot.made` and the spelling of टिम नीति and उडान |
 | Public page, live moment | `pi.justNow.*`, `pi.stock.unit.*` | 2026-12-29 | `pi.justNow.*` appears on the projector during the demo when relief is handed over. Check कोठा for a square in the stock tally |
+| Public page: palika cycle, token channels, SMS how-to, footer columns | `pi.cycle.label`, `pi.tokens.*`, `pi.sms.*`, `pi.foot.families`, `pi.foot.aboutTitle` | 2026-12-30 | Short labels on the public page. Is एसएमएस the usual word, or should it be म्यासेज? |
+| Console demo tools | `p.demo.*` | 2026-12-30 | Is रिसेट understood, or is there a plainer word? |
+| SMS replies and console SMS screen | `sms.reply.*`, `p.nav.sms`, `p.sms.*` (incl. `p.sms.key.*`), `p.dec.missedSms` | 2026-12-30 | Families read the replies on basic phones, so check they are plain and polite. Is MISSED the right keyword, or should Nepali speakers send छुटेको (both work)? Each reply must stay within 2 SMS parts |
+| QR tokens, ward messages, situation report | `p.round.qrPreview`, `p.round.qrLabel`, `vol.ho.scan*`, `vol.ho.notOurs`, `vol.ho.noCamera`, `p.sms.kind.broadcast`, `p.sms.blocked.*`, `p.sms.bc.*`, `p.nav.report`, `p.rep.*` | 2026-12-30 | `p.rep.*` is printed for the palika chair: check it reads as a formal internal report. Is स्थिति प्रतिवेदन the usual term? `p.sms.bc.*` counts are phrased as "label: number" to avoid plurals |
 | SMS | `sms.token`, `sms.item.*` | 2026-12-29 | Shortened to fit 2 SMS parts (134 characters) |
 
 ## Sign-off log

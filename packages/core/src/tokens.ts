@@ -50,3 +50,20 @@ export function parseToken(input: string): TokenCheck {
   if (luhnSum(raw, 1) % N !== 0) return { ok: false, reason: "check" };
   return { ok: true, code: formatToken(raw) };
 }
+
+// What a printed slip's QR code holds: a short prefix and the code, never a URL
+// (token codes must not reach URLs). Alphanumeric only, so the QR stays small
+// enough to scan from cheap paper with a cheap camera.
+export const TOKEN_QR_PREFIX = "JK1:";
+
+export function tokenQrText(code: string): string {
+  return TOKEN_QR_PREFIX + code.replace("-", "");
+}
+
+// Reads a scanned QR. null means "not a Junkiri QR at all" (a shop's link,
+// a payment code), which the volunteer is told apart from a damaged token.
+export function readTokenQr(text: string): TokenCheck | null {
+  const raw = text.trim();
+  if (raw.toUpperCase().startsWith(TOKEN_QR_PREFIX)) return parseToken(raw.slice(TOKEN_QR_PREFIX.length));
+  return null;
+}

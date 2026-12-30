@@ -54,7 +54,7 @@ export function useEngine(session: Session | null, onSignedOut: () => void) {
 
 // Public pages: aggregates only, polled. Never family records.
 export interface PublicPalika {
-  palika: { id: string; nameEn: string; nameNe: string; district: string; wards: number; contact: string };
+  palika: { id: string; nameEn: string; nameNe: string; district: string; wards: number; contact: string; smsNumber?: string | null };
   totals: PublicTotals;
   updatedAt: string;
 }
