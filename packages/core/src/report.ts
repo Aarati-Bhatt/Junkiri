@@ -1,4 +1,5 @@
-import { decisionQueue, isActive, ITEMS, planRound, wardTotals, zeroItems, type State, type WardTotal } from "./projections";
+import { currentResponse, decisionQueue, isActive, ITEMS, planRound, wardTotals, zeroItems, type State, type WardTotal } from "./projections";
+import type { ResponseDetails } from "./response";
 import type { ItemCounts, Members, RemovalCategory } from "./types";
 
 // The daily situation report for the palika chair and office meetings.
@@ -8,6 +9,8 @@ import type { ItemCounts, Members, RemovalCategory } from "./types";
 // small-ward rule (docs/ecosystem.md, section 3).
 
 export interface SituationReport {
+  // The disaster and its official source, as the palika recorded it.
+  response: { details: ResponseDetails; openedAt: string; closedAt: string | null } | null;
   wards: WardTotal[];
   totals: { families: number; people: number; received: number; token: number; nothing: number; removed: number; unconfirmed: number };
   members: Members;
@@ -66,7 +69,9 @@ export function situationReport(state: State, opts: { wardCount: number; now: Da
   const queue = decisionQueue(state, opts.wards);
   const count = (k: string) => queue.filter((d) => d.kind === k).length;
   const copy = (x: ItemCounts) => ({ ...x });
+  const r = currentResponse(state);
   return {
+    response: r ? { details: r.details, openedAt: r.opened.at, closedAt: r.closed?.at ?? null } : null,
     wards,
     totals: { families: sum("families"), people, received: sum("received"), token: sum("token"), nothing: sum("nothing"), removed: sum("removed"), unconfirmed: sum("unconfirmed") },
     members,

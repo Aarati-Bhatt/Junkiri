@@ -1,5 +1,6 @@
 import { POINTS_TABLE } from "./priority";
-import { wardTotals, type State } from "./projections";
+import { currentResponse, wardTotals, type State } from "./projections";
+import type { Hazard, SourceKind } from "./response";
 import type { JunkiriEvent } from "./events";
 import type { ItemCounts, RemovalCategory } from "./types";
 
@@ -23,6 +24,18 @@ export interface PublicWard {
   people: { women: number | null; childrenUnder5: number | null; elderly: number | null; disabled: number | null } | null;
 }
 
+// The response, for the public: what, since when, where, and on whose word.
+// Not the typed reference, the close reason, who recorded it, or BIPAD's title:
+// all free text, and a BIPAD title can name a tole. The incident number and
+// date link to BIPAD's own record instead.
+export interface PublicResponse {
+  hazard: Hazard;
+  startedOn: string;
+  wards: number[];
+  closedOn: string | null;
+  source: { kind: SourceKind; bipad: { id: number; incidentOn: string } | null };
+}
+
 export interface PublicTotals {
   palikaId: string;
   asOfSeq: number;
@@ -32,6 +45,7 @@ export interface PublicTotals {
   // How tokens reached families, palika-wide. Small counts are hidden (null).
   tokens: { sms: number | null; paper: number | null };
   pointsTable: typeof POINTS_TABLE;
+  response: PublicResponse | null;
 }
 
 const suppress = (n: number, threshold: number) => (n === 0 || n >= threshold ? n : null);
@@ -90,6 +104,21 @@ export function publicTotals(state: State, palikaId: string, threshold = SMALL_W
     stock: { received: { ...state.stock.received }, handedOver: { ...state.stock.handedOver }, remaining },
     tokens: { sms: suppress(byChannel.sms, threshold), paper: suppress(byChannel.paper, threshold) },
     pointsTable: POINTS_TABLE,
+    response: publicResponse(state),
+  };
+}
+
+function publicResponse(state: State): PublicResponse | null {
+  const r = currentResponse(state);
+  if (!r) return null;
+  const d = r.details;
+  const b = d.source.bipad;
+  return {
+    hazard: d.hazard,
+    startedOn: d.startedOn,
+    wards: [...d.wards],
+    closedOn: r.closed ? r.closed.at : null,
+    source: { kind: d.source.kind, bipad: d.source.kind === "bipad" && b ? { id: b.id, incidentOn: b.incidentOn } : null },
   };
 }
 
