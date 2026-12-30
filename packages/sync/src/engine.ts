@@ -284,6 +284,17 @@ export class SyncEngine {
     this.opts.onSignedOut?.();
   }
 
+  // After the server reset its copy (the demo palika only): forget this device's
+  // copy and its cursor, but stay signed in and tell no other tab to sign out.
+  async forget(): Promise<void> {
+    this.closed = true;
+    this.stop();
+    await this.db.transaction("rw", [this.db.events, this.db.outbox, this.db.rejected, this.db.meta], async () => {
+      await Promise.all([this.db.events.clear(), this.db.outbox.clear(), this.db.rejected.clear(), this.db.meta.clear()]);
+    });
+    this.db.close();
+  }
+
   // Sign-out on a shared computer: nothing of this account stays behind, in any tab.
   async destroy(): Promise<void> {
     this.closed = true;
