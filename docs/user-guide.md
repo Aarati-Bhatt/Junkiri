@@ -14,6 +14,18 @@ Every name, phone number and place here is fictional (Namuna Palika (demo), Kail
 
 The live demo is at **https://junkiri-help.vercel.app**.
 
+### Install the apps
+
+The volunteer app and the palika console install as **two separate apps**, each with its own icon. The volunteer icon is the firefly on dark; the palika icon is the firefly on a paper tile.
+
+| Device | How |
+|---|---|
+| Android, Chrome | Open `/volunteer/` or `/palika/`. Press **Install the volunteer app** or **Install the palika console** (on the volunteer join screen or Account, and on the palika sign-in screen or at the bottom of Today). If there is no button: browser menu (⋮) → **Install app** or **Add to Home screen** |
+| iPhone or iPad, Safari | Open the page, tap **Share**, then **Add to Home Screen** |
+| Laptop, Chrome or Edge | The install icon at the right of the address bar, or the **Install** button |
+
+The public page lists both apps under **The apps**, at the bottom.
+
 ---
 
 ## 1. Who does what
@@ -153,13 +165,30 @@ To remove a family (moved away, not affected, entered twice): **Families** → t
 
 ---
 
-## 10. See where things stand
+## 10. See where things stand (Today)
 
-| Where | What it shows | Who |
+**Today** is the palika's dashboard. Everything on it is counts, built from the same shared list. A ward officer sees only their own wards.
+
+- **The response card:** *Day N of the response*, the disaster, the wards and the official source. With a BIPAD incident linked, it shows **BIPAD: families affected** beside **On the list in the affected wards**, so a gap is visible at once.
+- **Families with nothing yet**, decisions waiting, and stock left.
+- **Needs attention:** what needs a person next. Each line has a button that opens the right screen:
+
+  | It says | The button |
+  |---|---|
+  | Decisions waiting for a person | **Decide** → Decisions |
+  | Ward N: none of its families has relief or a token yet | **Plan a round** → Next round |
+  | Tokens not collected after 2 days (and which wards) | **Message the ward** → SMS |
+  | Families waiting for stock | **Record stock** → Stock |
+  | BIPAD counts more families affected than the list holds | **Add volunteers** → People |
+  | Families listed outside the affected wards | **See families** → Families |
+
+- **Need by ward:** one row per ward, with a bar of *relief received*, *token sent* and *nothing yet*, and **Affected** on the wards named in the response. **Most need first** puts the wards with the most uncovered need on top (the need points of families with nothing yet). Click a ward for its details: need points still waiting, the longest wait, tokens to collect and how many are over 2 days old, with buttons to act. This orders **wards**; the order families are served in still comes only from the shared rules in **Next round**.
+- **The last 14 days:** families on the list and families with relief, day by day. Move along the chart, or focus it and use the arrow keys, to see each day. **Show as a table** gives the same numbers as a table.
+
+| Elsewhere | What it shows | Who |
 |---|---|---|
-| **Today** (console) | Families with nothing yet, decisions waiting, stock left, each ward's progress, and wards where nobody has received anything | All staff |
 | **Families** (console) | Search by name, tole or phone; each family's status, points and **History** (every change, with who and when) | Admin, officers |
-| **Report** (console) | The situation report for the palika chair and the local disaster management committee: families and people, received, waiting, removed and why, the last 24 hours, open tokens, stock and next-round shortage, open decisions. **Print or save as PDF**. Counts only, and it stays inside the palika | Admin, officers |
+| **Report** (console) | The situation report for the palika chair and the local disaster management committee: the response, families and people, received, waiting, removed and why, the last 24 hours, open tokens, stock and next-round shortage, open decisions. **Print or save as PDF**. Counts only, and it stays inside the palika | Admin, officers |
 | **Public page** | How many families have received relief, by ward, and the stock handed over. **No names, phones, toles or codes**; small wards are hidden so no family can be singled out. **Not on the list?** lets anyone report a missed family | Everyone |
 
 ---

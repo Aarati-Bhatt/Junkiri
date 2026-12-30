@@ -45,7 +45,7 @@
 .card { margin: 0 20px; padding: 20px; border: 1px solid var(--color-border-strong); display: grid; gap: 8px; }
 .cardName { font-size: 22px; font-weight: 600; }
 .items { margin: 4px 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 17px; }
-.codeInput { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.18em; text-transform: uppercase; }
+.codeInput { font-family: var(--font-mono); font-size: clamp(20px, 6.5vw, 24px); letter-spacing: clamp(0.08em, 1.2vw, 0.18em); text-transform: uppercase; }
 .scanLabel { display: inline-flex; align-items: center; gap: 10px; }
 .scanner { display: grid; gap: 10px; justify-items: start; }
 .scanView { position: relative; width: 100%; aspect-ratio: 1; background: var(--forest-950); overflow: hidden; }

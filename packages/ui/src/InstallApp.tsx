@@ -17,7 +17,7 @@ export function InstallApp({ app }: { app: "volunteer" | "palika" }) {
         <Action type="button" variant="secondary" onClick={() => void install()}>
           <span className={s.installLabel}><Icon name="download" size={18} />{title}</span>
         </Action>
-        <span className={s.installNote}>{t("install.separate")}</span>
+        <span className={s.installNote}>{t("install.separate")}{app === "palika" ? ` ${t("install.shared")}` : ""}</span>
       </div>
     );
   }
@@ -25,7 +25,7 @@ export function InstallApp({ app }: { app: "volunteer" | "palika" }) {
     <details className={s.installHow}>
       <summary><Icon name="download" size={18} />{title}</summary>
       <p>{t(state === "ios" ? "install.ios" : "install.manual")}</p>
-      <p className={s.installNote}>{t("install.separate")}</p>
+      <p className={s.installNote}>{t("install.separate")}{app === "palika" ? ` ${t("install.shared")}` : ""}</p>
     </details>
   );
 }

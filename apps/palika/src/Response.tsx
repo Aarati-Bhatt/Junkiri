@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  bipadIncidentUrl, currentResponse, HAZARDS, SOURCE_KINDS, ulid, wardTotals,
+  bipadIncidentUrl, currentResponse, dashboard, HAZARDS, SOURCE_KINDS, ulid, wardTotals,
   type BipadIncident, type BipadLoss, type Hazard, type ResponseDetails, type SourceKind,
 } from "@junkiri/core";
 import { useI18n, type MessageKey } from "@junkiri/i18n";
@@ -69,6 +69,7 @@ export function ResponseCard({ ctx }: { ctx: Ctx }) {
   const d = r.details;
   const b = d.source.kind === "bipad" ? d.source.bipad : null;
   const rows = wardTotals(ctx.state, ctx.session.palika.wards).filter((w) => !ctx.wards || ctx.wards.includes(w.ward));
+  const dash = dashboard(ctx.state, { wardCount: ctx.session.palika.wards, now: new Date(), days: 2, ...(ctx.wards ? { wards: ctx.wards } : {}) });
   const refresh = async () => {
     if (!b) return;
     setBusy(true);
@@ -85,6 +86,7 @@ export function ResponseCard({ ctx }: { ctx: Ctx }) {
 
   return (
     <section className={s.card} aria-labelledby="resp-title">
+      {dash.responseDay !== null && <span className={s.respDay}>{t("p.dash.day", { n: n(dash.responseDay) })}</span>}
       <h2 className={s.cardTitle} id="resp-title">{t("p.resp.headline", { hazard: t(`hazard.${d.hazard}`), date: date(d.startedOn) })}</h2>
       <dl className={s.repList}>
         <div className={s.repRow}><dt>{t("p.resp.wards")}</dt><dd>{d.wards.map((w) => n(w)).join(", ")}</dd></div>
@@ -101,6 +103,12 @@ export function ResponseCard({ ctx }: { ctx: Ctx }) {
           <h3 className={s.legend}>{t("p.resp.loss.title")}</h3>
           {b.loss ? <LossList loss={b.loss} /> : <p className={s.secondary}>{t("p.resp.loss.none")}</p>}
           <p className={s.muted}>{t("p.resp.bipad.fetched", { time: time(b.fetchedAt) })}</p>
+        </div>
+      )}
+      {dash.official && (
+        <div className={s.officialRow}>
+          <div><span className={s.factLabel}>{t("p.dash.official")}</span><strong>{n(dash.official.familiesAffected)}</strong></div>
+          <div><span className={s.factLabel}>{t("p.dash.officialListed")}</span><strong>{n(dash.official.listedInAffectedWards)}</strong></div>
         </div>
       )}
       <p className={s.secondary}>{t("p.resp.compare", { n: n(rows.reduce((a, w) => a + w.families, 0)), r: n(rows.reduce((a, w) => a + w.received, 0)) })}</p>

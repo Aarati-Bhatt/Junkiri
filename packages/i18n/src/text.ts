@@ -38,12 +38,11 @@ export function formatDate(lang: Lang, iso: string): string {
 }
 
 export function formatTime(lang: Lang, iso: string): string {
-  return new Intl.DateTimeFormat(lang === "ne" ? "ne-NP" : "en-GB", {
-    timeZone: "Asia/Kathmandu",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    ...(lang === "ne" ? { numberingSystem: "deva" } : {}),
-  }).format(new Date(iso));
+  if (lang === "ne") {
+    // Spelled here, as in formatDate: some browsers write "Dec" for ne-NP.
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+    const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
+    return `${formatDigits("ne", get("day"))} ${NE_MONTHS[Number(get("month")) - 1]}, ${formatDigits("ne", `${get("hour")}:${get("minute")}`)}`;
+  }
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }

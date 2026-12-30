@@ -1,14 +1,14 @@
-import { isActive, wardTotals, type ItemCounts } from "@junkiri/core";
+import { dashboard, planRound, wardTotals, type ItemCounts } from "@junkiri/core";
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@junkiri/i18n";
 import { api, usePublicPalika } from "@junkiri/sync";
-import { Action, Firefly, InstallApp } from "@junkiri/ui";
+import { Action, InstallApp } from "@junkiri/ui";
 import { errorKey, type Ctx } from "./context";
+import { AttentionList, Trend, WardBoard } from "./Dashboard";
 import { ResponseCard } from "./Response";
 import s from "./palika.module.css";
 
 const ITEMS = ["food", "tarp", "hygiene"] as const;
-const ORDER = { received: 0, token: 1, nothing: 2, removed: 3 } as const;
 
 export function Today({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
   // Partners never receive family records, so their view uses the public aggregates.
@@ -57,10 +57,12 @@ function StaffToday({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
   const rows = ctx.wards ? all.filter((r) => ctx.wards!.includes(r.ward)) : all;
   const families = rows.reduce((a, r) => a + r.families, 0);
   const nothing = rows.reduce((a, r) => a + r.nothing, 0);
-  const active = [...ctx.state.families.values()].filter(isActive);
   // A ward officer's copy lacks other wards' tokens, so stock comes from the palika-wide totals.
   const { data } = usePublicPalika(ctx.wards ? ctx.session.palika.id : null);
   const stockLeft = ctx.wards ? data?.totals.stock.remaining : ctx.state.stock.available;
+  // The stock shortage is palika-wide: only for those who plan rounds.
+  const waitingForStock = ctx.may("issue_tokens") ? planRound(ctx.state).candidates.filter((c) => !c.covered).length : 0;
+  const dash = dashboard(ctx.state, { wardCount: ctx.session.palika.wards, now: new Date(), ...(ctx.wards ? { wards: ctx.wards } : {}), decisions: waiting, waitingForStock });
 
   if (families === 0) {
     return (
@@ -86,21 +88,9 @@ function StaffToday({ ctx, waiting }: { ctx: Ctx; waiting: number }) {
           {stockLeft && <StockLine items={stockLeft} />}
         </div>
       </section>
-      {rows.filter((r) => r.families > 0 && r.received === 0).map((r) => <p key={r.ward} className={s.note}>{t("office.ov.waiting", { n: n(r.ward) })}</p>)}
-      <section>
-        <h2 className={s.subTitle}>{t("p.today.wards")}</h2>
-        <div className={s.wards}>
-          {rows.filter((r) => r.families > 0).map((r) => (
-            <div className={s.ward} key={r.ward}>
-              <span className={s.wardName}>{t("ward.label", { n: n(r.ward) })}</span>
-              <span className={s.flies} aria-hidden="true">
-                {active.filter((f) => f.details.ward === r.ward).sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((f) => <Firefly key={f.id} status={f.status} size="s" />)}
-              </span>
-              <span className={`${s.wardCount} ${r.received === 0 ? s.warn : ""}`}>{n(r.received)} / {n(r.families)}<small>{t("p.today.received")}</small></span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <AttentionList ctx={ctx} items={dash.attention} />
+      <WardBoard ctx={ctx} wards={dash.wards} />
+      <Trend days={dash.days} />
     </>
   );
 }

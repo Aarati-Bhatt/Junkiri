@@ -13,3 +13,4 @@ export * from "./sms";
 // Fictional demo data lives at "@junkiri/core/fixtures", so no app bundle ships it by accident.
 export * from "./report";
 export * from "./response";
+export * from "./dashboard";

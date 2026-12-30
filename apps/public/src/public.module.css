@@ -278,6 +278,13 @@
   .tally { max-width: none; }
   .tally > span { width: 7px; height: 7px; }
   }
+/* The smallest phones: the stock table keeps its four columns inside the screen. */
+@media (max-width: 380px) {
+  .table th, .table td { padding-left: var(--space-8); }
+  .table thead th { font-size: 12px; overflow-wrap: anywhere; }
+  .table td.num { font-size: 24px; }
+  .item { font-size: 22px; gap: var(--space-8); }
+}
 
 /* The response line under the palika name */
 .respLine { display: grid; gap: var(--space-4); max-width: 40em; font-size: 16px; color: var(--color-text-secondary); }

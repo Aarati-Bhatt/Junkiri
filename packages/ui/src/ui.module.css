@@ -68,10 +68,10 @@
 .block { width: 100%; }
 .action:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.field { display: grid; gap: 4px; }
+.field { display: grid; gap: 4px; min-width: 0; }
 .fieldLabel { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
 .input {
-  width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-border-strong);
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-border-strong);
   background: transparent; font-size: 17px; border-radius: 0;
 }
 .input:focus-visible { outline: none; border-bottom: 2px solid var(--color-text-primary); }
